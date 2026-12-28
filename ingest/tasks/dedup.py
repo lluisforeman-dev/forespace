@@ -662,7 +662,11 @@ def dedup_sweep(self, min_similarity: float = _DEDUP_TRGM_MIN, dry_run: bool = F
     }
 
     with connection.cursor() as cur:
-        pairs = _fetch_candidate_pairs(cur, min_similarity)
+        # Capped: with a single worker slot, an unbounded sweep (2000 pairs ≈
+        # 2000 LLM calls ≈ an hour) would block ALL other work, including user
+        # research. The most-similar pairs go first; the tail waits for the
+        # next nightly pass.
+        pairs = _fetch_candidate_pairs(cur, min_similarity, limit=200)
 
     pair_ids = {id_ for pair in pairs for id_ in pair[:2]}
     assertion_counts = {
