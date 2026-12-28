@@ -46,6 +46,12 @@ class Entity(models.Model):
     latitude           = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude          = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     has_street_address = models.BooleanField(default=False)
+    # Logo — downloaded ONCE from a favicon provider (ingest.logos) and stored
+    # here. Never hotlinked: page renders touch only this database, providers
+    # are only contacted by the resolver/backfill.
+    logo              = models.BinaryField(null=True, blank=True, editable=False)
+    logo_content_type = models.CharField(max_length=50, null=True, blank=True, editable=False)
+    logo_source       = models.CharField(max_length=20, null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

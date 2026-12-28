@@ -17,6 +17,7 @@ urlpatterns = [
     path('candidates/', views.candidates, name='candidates'),
     path('candidates/<int:assertion_id>/review/', views.review_assertion, name='review_assertion'),
     path('entity/<uuid:entity_id>/', views.entity_profile, name='entity_profile'),
+    path('entity/<uuid:entity_id>/logo', views.entity_logo, name='entity_logo'),
     path('connections/', views.connections, name='connections'),
     path('research/', views.research, name='research'),
     path('logs/', views.logs_view, name='logs'),

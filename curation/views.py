@@ -8,7 +8,7 @@ from urllib.parse import urlparse, quote
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib import messages
 from django.db import transaction
-from django.http import HttpResponseRedirect, JsonResponse
+from django.http import HttpResponse, HttpResponseRedirect, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
@@ -389,6 +389,18 @@ def review_assertion(request, assertion_id):
 
 
 @staff_member_required
+def entity_logo(request, entity_id):
+    """Serve the stored logo bytes. Pages never hotlink providers — this is
+    the only logo URL templates use. Long cache: bytes change rarely and the
+    backfill can bump it by re-fetching (no immutable, so refreshes propagate)."""
+    entity = get_object_or_404(Entity, pk=entity_id)
+    if not entity.logo:
+        raise Http404
+    response = HttpResponse(entity.logo, content_type=entity.logo_content_type or 'image/png')
+    response['Cache-Control'] = 'public, max-age=604800'
+    return response
+
+
 def entity_profile(request, entity_id):
     """Full profile view for a single entity — assertions, relations, classifications."""
     entity = get_object_or_404(Entity, pk=entity_id)

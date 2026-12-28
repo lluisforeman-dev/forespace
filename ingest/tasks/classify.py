@@ -573,6 +573,20 @@ def classify_entity(self, entity_id: str, run_id: str | None = None, _deferred: 
 
     logger.info('classify_entity %s (%s): %d classifications, %d skipped', entity_id, entity.entity_type, created, skipped)
 
+    # Logo — one download per entity, stored on the row (never hotlinked).
+    # Skips types where logos make no sense; runs only while the entity has
+    # no stored logo yet, so it costs nothing after the first success/miss.
+    if entity.logo is None and entity.entity_type in (
+        'company', 'investor', 'entity', 'university', 'facility', 'program', 'end_user',
+    ):
+        try:
+            from ingest.logos import resolve_entity_logo
+            source = resolve_entity_logo(entity)
+            if source:
+                logger.info('classify_entity %s: logo stored via %s', entity_id, source)
+        except Exception as exc:
+            logger.warning('classify_entity %s: logo fetch failed: %s', entity_id, exc)
+
     # Update space_relevance — classification is the SCORING AUTHORITY.
     # This pass is evidence-informed (it sees the entity's accepted assertions)
     # and runs after every extraction, so it may move the score in BOTH
