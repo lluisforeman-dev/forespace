@@ -53,27 +53,45 @@ class TestSnapshot:
         snap = snapshot(force=True)
         assert snap['broker_ok'] is False
         assert snap['total'] == 0
+        assert snap['paid_total'] == 0
         assert 'candidate_assertions' in snap['humans']
+
+
+class TestDependency:
+    def test_known_tasks(self):
+        from curation.queue_stats import dependency
+        assert dependency('ingest.tasks.research.research_topic') == 'llm+exa'
+        assert dependency('ingest.tasks.classify.classify_entity') == 'llm'
+        assert dependency('ingest.tasks.research.geocode_all_offices') == 'external'
+        assert dependency('ingest.tasks.parse.parse_document') == 'local'
+
+    def test_by_short_name(self):
+        from curation.queue_stats import dependency
+        assert dependency('geocode offices') == 'external'
+        assert dependency('research topic') == 'llm+exa'
+        assert dependency('some unknown task') == '?'
 
 
 @pytest.mark.django_db
 class TestQueueView:
     def test_renders_with_synthetic_snapshot(self):
         fake = {
-            'broker_ok': True, 'total': 12345, 'in_flight': [
+            'broker_ok': True, 'total': 12345, 'paid_total': 9000, 'in_flight': [
                 {'worker': 'forespace-worker', 'task': 'extract claims',
-                 'subject': 'abc…', 'running_for': 42}],
+                 'dep': 'llm', 'subject': 'abc…', 'running_for': 42}],
             'humans': {'candidate_assertions': 7, 'needs_review_nodes': 1},
             'queues': [
                 {'name': 'extract', 'description': 'expensive LLM work', 'count': 9000,
+                 'paid': 9000,
                  'composition': [{'task': 'extract claims', 'count': 6000, 'share': 66.7,
-                                  'bar_px': 100},
+                                  'dep': 'llm', 'bar_px': 100},
                                  {'task': 'classify entity', 'count': 3000, 'share': 33.3,
-                                  'bar_px': 50}],
+                                  'dep': 'llm', 'bar_px': 50}],
                  'samples': ['extract claims: 1a2b3c4d…'], 'sampled': 200, 'pct': 100,
                  'color': '#f59e0b'},
                 {'name': 'research', 'description': 'user-triggered', 'count': 0,
-                 'composition': [], 'samples': [], 'sampled': 0, 'pct': 0, 'color': '#8b5cf6'},
+                 'paid': 0, 'composition': [], 'samples': [], 'sampled': 0, 'pct': 0,
+                 'color': '#8b5cf6'},
             ],
             'generated_at': 0,
         }
@@ -85,10 +103,11 @@ class TestQueueView:
         assert 'extract claims' in body
         assert 'candidate assertion' in body
         assert 'Running now' in body
+        assert 'paid services' in body
 
     def test_renders_broker_down(self):
-        fake = {'broker_ok': False, 'total': 0, 'in_flight': [], 'humans': {},
-                'queues': [{'name': q, 'description': d, 'count': 0, 'composition': [],
+        fake = {'broker_ok': False, 'total': 0, 'paid_total': 0, 'in_flight': [], 'humans': {},
+                'queues': [{'name': q, 'description': d, 'count': 0, 'paid': 0, 'composition': [],
                             'samples': [], 'sampled': 0, 'pct': 0, 'color': '#000'}
                            for q, d in [('research', 'x'), ('extract', 'y')]],
                 'generated_at': 0}

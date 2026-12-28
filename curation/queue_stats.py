@@ -34,37 +34,47 @@ QUEUE_ORDER = [
     ('default',     'Misc'),
 ]
 
-# task module-qualified name → (short label, what the first arg refers to)
+# task module-qualified name → (short label, first-arg kind, external dependency)
+# dependency: 'llm' | 'llm+exa' | 'exa' | 'external' (free HTTP: geocoder,
+# Wikidata, source fetches) | 'local' (pure compute/DB)
 _TASKS = {
-    'ingest.tasks.research.research_topic':              ('research topic', 'topic'),
-    'ingest.tasks.research.extract_supply_chain':        ('supply-chain extract', 'entity'),
-    'ingest.tasks.research.geocode_all_offices':         ('geocode offices', 'none'),
-    'ingest.tasks.research.classify_supply_chain':       ('supply-chain classify', 'entity'),
-    'ingest.tasks.crawl.crawl_url':                      ('crawl url', 'url'),
-    'ingest.tasks.rss.ingest_rss_feed':                  ('rss feed', 'source'),
-    'ingest.tasks.schedule.dispatch_scheduled_sources':  ('dispatch due sources', 'none'),
-    'ingest.tasks.verify.verify_assertion_quote_task':   ('quote verification', 'assertion'),
-    'ingest.tasks.parse.parse_document':                 ('parse document', 'document'),
-    'ingest.tasks.triage.triage_document':               ('triage document', 'document'),
-    'ingest.tasks.extract.extract_document':             ('extract claims', 'document'),
-    'ingest.tasks.classify.classify_entity':             ('classify entity', 'entity'),
-    'ingest.tasks.classify.classify_entity.deferred':    ('classify entity', 'entity'),
-    'ingest.tasks.relate.extract_relations':             ('relations (document)', 'document'),
-    'ingest.tasks.relate.extract_relations_eigensearch': ('relations (eigensearch)', 'document'),
-    'ingest.tasks.summarise.synthesise_entity_summary':  ('entity summary', 'entity'),
-    'ingest.tasks.evolve.evolve_taxonomy':               ('taxonomy evolution', 'entities'),
-    'ingest.tasks.dedup.dedup_entities':                 ('dedup entities', 'entities'),
-    'ingest.tasks.dedup.dedup_sweep':                    ('dedup sweep', 'none'),
-    'ingest.tasks.dedup.periodic_maintenance':           ('maintenance', 'none'),
-    'ingest.tasks.adjudicate.adjudicate_assertions':     ('adjudicate assertions', 'assertions'),
-    'ingest.tasks.synthesize.synthesize_conflict':       ('conflict synthesis', 'entity'),
-    'ingest.tasks.resolve.resolve_mention_task':         ('resolve mention', 'entity'),
-    'ingest.tasks.resolve.enrich_entity_aliases_task':   ('alias enrichment', 'entity'),
-    'ingest.tasks.project.refresh_entity_current':       ('refresh current facts', 'none'),
-    'ingest.tasks.project.refresh_relation_current':     ('refresh current relations', 'none'),
-    'ingest.tasks.derive.derive_funding_totals':         ('derive funding totals', 'entities'),
-    'ingest.tasks.analytics.build_analytics_snapshot':   ('analytics snapshot', 'none'),
-    'ingest.tasks.ownership.enrich_ownership':           ('ownership enrichment', 'none'),
+    'ingest.tasks.research.research_topic':              ('research topic', 'topic', 'llm+exa'),
+    'ingest.tasks.research.extract_supply_chain':        ('supply-chain extract', 'entity', 'llm+exa'),
+    'ingest.tasks.research.geocode_all_offices':         ('geocode offices', 'none', 'external'),
+    'ingest.tasks.research.classify_supply_chain':       ('supply-chain classify', 'entity', 'llm'),
+    'ingest.tasks.crawl.crawl_url':                      ('crawl url', 'url', 'external'),
+    'ingest.tasks.rss.ingest_rss_feed':                  ('rss feed', 'source', 'external'),
+    'ingest.tasks.schedule.dispatch_scheduled_sources':  ('dispatch due sources', 'none', 'local'),
+    'ingest.tasks.verify.verify_assertion_quotes':       ('quote verification', 'assertions', 'external'),
+    'ingest.tasks.parse.parse_document':                 ('parse document', 'document', 'local'),
+    'ingest.tasks.triage.triage_document':               ('triage document', 'document', 'llm'),
+    'ingest.tasks.extract.extract_document':             ('extract claims', 'document', 'llm'),
+    'ingest.tasks.classify.classify_entity':             ('classify entity', 'entity', 'llm'),
+    'ingest.tasks.relate.extract_relations':             ('relations (document)', 'document', 'llm'),
+    'ingest.tasks.relate.extract_relations_eigensearch': ('relations (eigensearch)', 'document', 'llm'),
+    'ingest.tasks.summarise.synthesise_entity_summary':  ('entity summary', 'entity', 'llm'),
+    'ingest.tasks.evolve.evolve_taxonomy':               ('taxonomy evolution', 'entities', 'llm'),
+    'ingest.tasks.dedup.dedup_entities':                 ('dedup entities', 'entities', 'llm'),
+    'ingest.tasks.dedup.dedup_sweep':                    ('dedup sweep', 'none', 'llm'),
+    'ingest.tasks.dedup.periodic_maintenance':           ('maintenance', 'none', 'llm'),
+    'ingest.tasks.adjudicate.adjudicate_assertions':     ('adjudicate assertions', 'assertions', 'local'),
+    'ingest.tasks.synthesize.synthesize_conflict':       ('conflict synthesis', 'entity', 'llm'),
+    'ingest.tasks.resolve.enrich_entity_aliases':        ('alias enrichment', 'entity', 'llm'),
+    'ingest.tasks.project.refresh_entity_current':       ('refresh current facts', 'none', 'local'),
+    'ingest.tasks.project.refresh_relation_current':     ('refresh current relations', 'none', 'local'),
+    'ingest.tasks.derive.derive_funding_totals':         ('derive funding totals', 'entities', 'local'),
+    'ingest.tasks.analytics.build_analytics_snapshot':   ('analytics snapshot', 'none', 'local'),
+    'ingest.tasks.ownership.enrich_ownership':           ('ownership enrichment', 'none', 'external'),
+}
+
+# short task label → dependency (for composition rows, which only carry shorts)
+_SHORT_DEP = {short: dep for short, _, dep in _TASKS.values()}
+
+# display + grouping for the paid-service summary
+_PAID_DEPS = ('llm', 'llm+exa', 'exa')
+_DEP_LABELS = {
+    'llm': 'LLM', 'llm+exa': 'LLM+Exa', 'exa': 'Exa',
+    'external': 'Free API', 'local': '', '?': '',
 }
 
 _UUID_RE = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', re.I)
@@ -83,6 +93,13 @@ def short_task(name: str) -> str:
 
 def subject_kind(name: str) -> str:
     return _TASKS.get(name, ('?', 'none'))[1]
+
+
+def dependency(name: str) -> str:
+    """External dependency of a task: 'llm' | 'llm+exa' | 'exa' | 'external' | 'local'."""
+    if name in _TASKS:
+        return _TASKS[name][2]
+    return _SHORT_DEP.get(name, '?')
 
 
 def decode_message(raw) -> tuple[str, list] | None:
@@ -160,7 +177,7 @@ def _describe(queue: str, messages: list) -> dict:
         return short
 
     composition = [
-        {'task': t, 'count': c, 'share': None}
+        {'task': t, 'count': c, 'share': None, 'dep': dependency(t)}
         for t, c in by_task.most_common()
     ]
     total = sum(by_task.values()) or 1
@@ -218,6 +235,7 @@ def _in_flight() -> list[dict]:
                 rows.append({
                     'worker': worker.split('@')[0] if worker else worker,
                     'task': short,
+                    'dep': dependency(short),
                     'subject': str(first) if first is not None else '',
                     'running_for': running_for,
                 })
@@ -245,7 +263,7 @@ def snapshot(force: bool = False) -> dict:
     if not force and _cache['data'] is not None and time.monotonic() - _cache['ts'] < _CACHE_TTL:
         return _cache['data']
 
-    data = {'broker_ok': False, 'queues': [], 'total': 0, 'in_flight': [],
+    data = {'broker_ok': False, 'queues': [], 'total': 0, 'paid_total': 0, 'in_flight': [],
             'humans': {}, 'generated_at': time.time()}
     try:
         samples, counts = _pending_per_queue()
@@ -253,12 +271,19 @@ def snapshot(force: bool = False) -> dict:
         for q, description in QUEUE_ORDER:
             count = counts.get(q, 0)
             detail = _describe(q, samples.get(q, [])) if count else {'composition': [], 'samples': [], 'sampled': 0}
+            # how many of this queue's sampled tasks will call a PAID service
+            # (LLM/Exa) when they run — scaled to the full queue count
+            paid_sampled = sum(c['count'] for c in detail['composition'] if c['dep'] in _PAID_DEPS)
+            paid = round(count * paid_sampled / max(detail['sampled'], 1)) if count else 0
             data['queues'].append({
-                'name': q, 'description': description, 'count': count, **detail,
+                'name': q, 'description': description, 'count': count,
+                'paid': paid, **detail,
             })
             data['total'] += count
+            data['paid_total'] = data.get('paid_total', 0) + paid
     except Exception:
         data['broker_ok'] = False
+        data['paid_total'] = 0
 
     data['in_flight'] = _in_flight()
     data['humans'] = _waiting_on_humans()

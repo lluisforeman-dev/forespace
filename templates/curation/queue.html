@@ -33,10 +33,21 @@
     {% if snap.broker_ok %}
       <span style="font-size:14px;font-weight:400;color:#666">
         — <strong style="font-size:20px;color:#111">{{ snap.total|intcomma }}</strong> pending
+        <span style="font-size:12px;color:#92400e;background:#fef3c7;border-radius:8px;padding:2px 8px;margin-left:6px">
+          ≈ {{ snap.paid_total|intcomma }} will call paid services (LLM/Exa)
+        </span>
       </span>
     {% endif %}
   </h1>
   <span style="font-size:11px;color:#999">auto-refreshes every 15s · {{ snap.in_flight|length }} task(s) running now</span>
+</div>
+
+<div style="font-size:11px;color:#888;margin:6px 0 10px">
+  task badges —
+  <span style="background:#fef3c7;color:#92400e;border-radius:4px;padding:1px 6px;font-weight:600">LLM</span> paid model calls ·
+  <span style="background:#fee2e2;color:#991b1b;border-radius:4px;padding:1px 6px;font-weight:600">LLM+Exa</span> paid model + search ·
+  <span style="background:#dbeafe;color:#1e40af;border-radius:4px;padding:1px 6px;font-weight:600">Free API</span> free external (geocoder, Wikidata, fetches) ·
+  <span style="color:#999">no badge</span> local compute/DB only
 </div>
 
 {% if not snap.broker_ok %}
@@ -54,6 +65,10 @@
     <div class="q-run">
       <span class="pulse"></span>
       <strong>{{ t.task }}</strong>
+      {% if t.dep == 'llm' %}<span style="background:#fef3c7;color:#92400e;border-radius:4px;padding:0 5px;font-size:10px;font-weight:700">LLM</span>
+      {% elif t.dep == 'llm+exa' %}<span style="background:#fee2e2;color:#991b1b;border-radius:4px;padding:0 5px;font-size:10px;font-weight:700">LLM+Exa</span>
+      {% elif t.dep == 'external' %}<span style="background:#dbeafe;color:#1e40af;border-radius:4px;padding:0 5px;font-size:10px;font-weight:600">Free API</span>
+      {% endif %}
       {% if t.subject %}<span style="color:#555">{{ t.subject }}</span>{% endif %}
       <span style="color:#999;font-size:11px;margin-left:auto">
         {{ t.worker }}{% if t.running_for %} · {{ t.running_for }}s{% endif %}
@@ -92,7 +107,13 @@
     <div style="margin-top:10px">
       {% for c in q.composition %}
         <div class="q-mini">
-          <span style="width:190px;flex:none">{{ c.task }}</span>
+          <span style="width:190px;flex:none">{{ c.task }}
+            {% if c.dep == 'llm' %}<span style="background:#fef3c7;color:#92400e;border-radius:4px;padding:0 5px;font-size:10px;font-weight:700">LLM</span>
+            {% elif c.dep == 'llm+exa' %}<span style="background:#fee2e2;color:#991b1b;border-radius:4px;padding:0 5px;font-size:10px;font-weight:700">LLM+Exa</span>
+            {% elif c.dep == 'exa' %}<span style="background:#fee2e2;color:#991b1b;border-radius:4px;padding:0 5px;font-size:10px;font-weight:700">Exa</span>
+            {% elif c.dep == 'external' %}<span style="background:#dbeafe;color:#1e40af;border-radius:4px;padding:0 5px;font-size:10px;font-weight:600">Free API</span>
+            {% endif %}
+          </span>
           <div class="m-bar" style="width:{{ c.bar_px }}px"></div>
           <span style="color:#888">{{ c.count|intcomma }}{% if q.count > q.sampled %} of {{ q.count|intcomma }} sampled{% endif %}
                ({{ c.share }}%)</span>
