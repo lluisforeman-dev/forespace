@@ -692,17 +692,11 @@ def dedup_sweep(self, min_similarity: float = _DEDUP_TRGM_MIN, dry_run: bool = F
 
 @shared_task(bind=True, queue='analytics', max_retries=0)
 def periodic_maintenance(self):
-    """Self-rescheduling nightly maintenance — runs without celery-beat or cron jobs.
+    """Maintenance bundle — NOT self-firing (removed at owner's request).
 
-    worker_ready (config/celery.py) schedules the first run; a Redis lock
-    ensures one fleet-wide chain. Each pass:
-      1. anchor_identifiers   — wikidata/domain anchors (must precede dedup:
-                                 same-QID pairs merge deterministically)
-      2. dedup_sweep          — false-split reconciliation (LLM-adjudicated)
-      3. enrich_ownership     — subsidiary_of links from wikidata hierarchies
-    Each run re-schedules itself for +24h, even on failure — a crashed pass
-    must not kill the schedule. Respects the global pause flag (the chain
-    continues; only the work is skipped).
+    Nothing schedules this automatically; it exists so the hygiene steps can
+    be run manually (REPL / management wrapper) if ever wanted. Previously it
+    re-scheduled itself daily and was kicked on worker boot.
     """
     from ingest.pause import is_paused
     try:
@@ -787,5 +781,5 @@ def periodic_maintenance(self):
             call_command('warm_analytics_cache')
     except Exception as exc:
         logger.warning('periodic_maintenance warm_analytics_cache failed: %s', exc)
-
-    periodic_maintenance.apply_async(countdown=24 * 3600)
+    # No self-rescheduling — the automated chain was removed at the owner's
+    # request. Nothing fires on a timer anymore.
