@@ -1997,6 +1997,15 @@ def research_topic(self, topic: str, topic_type: str = 'company', cascade_depth:
             topic, topic_type,
         )
 
+    # Self-heal: runs stuck 'running' for >2h are dead (worker died mid-call;
+    # the task was redelivered or lost). Close them so Pipeline activity shows
+    # reality instead of zombie rows. The redelivered task creates a fresh run.
+    ExtractionRun.objects.filter(
+        task=f'research_{topic_type}',
+        status='running',
+        started_at__lt=timezone.now() - timedelta(hours=2),
+    ).update(status='failed', finished_at=timezone.now())
+
     # Live progress: topic + stage + what Exa was asked are written at creation
     # and updated as the run advances, so Pipeline activity / /research show
     # what is happening WHILE it happens (stats used to be written only at the
