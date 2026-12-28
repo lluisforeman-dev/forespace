@@ -42,8 +42,15 @@ class _CreditGuardClient:
 
 @lru_cache(maxsize=1)
 def get_client() -> OpenAI:
-    """Return a cached OpenAI-compatible client pointed at OpenRouter."""
+    """Return a cached OpenAI-compatible client pointed at OpenRouter.
+
+    timeout=120 caps any single call — without it a hung connection occupies
+    the worker's single slot for the library default (10 min/attempt, ~30 min
+    with retries), freezing the whole pipeline behind one request.
+    """
     return _CreditGuardClient(OpenAI(
         api_key=settings.AI_API_KEY,
         base_url=settings.AI_API_URL,
+        timeout=120.0,
+        max_retries=1,
     ))
