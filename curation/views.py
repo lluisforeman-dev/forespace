@@ -389,6 +389,31 @@ def review_assertion(request, assertion_id):
 
 
 @staff_member_required
+def queue_view(request):
+    """Work-queue dashboard — what is pending, in flight, and waiting on humans."""
+    from curation.queue_stats import snapshot
+
+    snap = snapshot()
+
+    # Per-queue display metadata: pipeline color + sqrt-scaled bar percentage
+    # (sqrt so a 5,000-task extract queue doesn't flatten a 12-task research queue).
+    colors = {
+        'research': '#8b5cf6', 'crawl': '#0ea5e9', 'parse': '#06b6d4',
+        'triage': '#10b981', 'extract': '#f59e0b', 'adjudicate': '#ef4444',
+        'resolve': '#14b8a6', 'project': '#64748b', 'analysis': '#a855f7',
+        'analytics': '#6b7280', 'default': '#9ca3af',
+    }
+    max_sqrt = max((q['count'] ** 0.5 for q in snap['queues']), default=0) or 1
+    for q in snap['queues']:
+        q['color'] = colors.get(q['name'], '#94a3b8')
+        q['pct'] = max(1, round(100 * (q['count'] ** 0.5) / max_sqrt)) if q['count'] else 0
+        for row in q['composition']:
+            row['bar_px'] = max(2, round(150 * row['count'] / max(q['sampled'], 1)))
+    return render(request, 'curation/queue.html', {
+        'snap': snap,
+    })
+
+
 def entity_logo(request, entity_id):
     """Serve the stored logo bytes. Pages never hotlink providers — this is
     the only logo URL templates use. Long cache: bytes change rarely and the
