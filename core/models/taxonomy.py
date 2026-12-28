@@ -78,6 +78,11 @@ class Classification(models.Model):
     node = models.ForeignKey(TaxonomyNode, on_delete=models.PROTECT, related_name='classifications')
     weight = models.DecimalField(max_digits=4, decimal_places=3, default=1.0)
     is_primary = models.BooleanField(default=False)
+    # Per-tag activity qualifier (value_chain v2): active = delivered/sold now,
+    # planned = announced or in development, discontinued = stopped. Null when
+    # the facet has no activity semantics (organisation_type, maturity, …).
+    ACTIVITY_STATUS = [('active', 'Active'), ('planned', 'Planned'), ('discontinued', 'Discontinued')]
+    activity_status = models.CharField(max_length=20, choices=ACTIVITY_STATUS, null=True, blank=True)
     valid_range = DateTimeRangeField(default=_open_range)
     document = models.ForeignKey(
         'core.Document', null=True, blank=True, on_delete=models.SET_NULL,

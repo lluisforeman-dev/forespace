@@ -144,32 +144,63 @@ def _validate_entity_type(entity: Entity) -> str | None:
 # Taxonomy facets applicable to each entity type.
 # Entity types not listed here are skipped entirely.
 _FACETS_FOR_TYPE: dict[str, set[str]] = {
-    'company':          {'value_chain', 'orbit_regime', 'customer_type', 'maturity', 'research_area', 'adjacent_sector'},
-    'investor':         {'value_chain', 'customer_type', 'maturity', 'adjacent_sector'},
-    'entity':           {'value_chain', 'orbit_regime', 'customer_type', 'maturity', 'research_area', 'adjacent_sector'},
-    'university':       {'research_area', 'adjacent_sector'},
+    'company':          {'value_chain', 'organisation_type', 'space_dependence', 'application', 'end_market', 'customer_type', 'maturity', 'funding_stage', 'orbit_regime', 'research_area'},
+    'investor':         {'value_chain', 'organisation_type', 'customer_type', 'maturity'},
+    'entity':           {'value_chain', 'organisation_type', 'space_dependence', 'application', 'end_market', 'customer_type', 'maturity', 'funding_stage', 'orbit_regime', 'research_area'},
+    'university':       {'research_area', 'organisation_type'},
     'funding_program':  {'funding_type'},
     'program':          {'value_chain', 'orbit_regime'},
     'person':           {'research_area'},
     'asset':            {'value_chain', 'orbit_regime'},
     # End users: what industry sector are they in, who do they sell to, and what downstream
     # space service do they consume? Never classify in orbit/maturity — irrelevant.
-    'end_user':         {'adjacent_sector', 'customer_type', 'value_chain'},
+    'end_user':         {'value_chain', 'end_market', 'customer_type', 'application'},
 }
+
+# Per-value_chain-tag activity enum (Classification.activity_status).
+_ACTIVITY_STATUS = ('active', 'planned', 'discontinued')
 
 _SYSTEM_COMPANY = """\
 You are a taxonomy classifier for a space-industry knowledge graph.
-Given a company profile, assign it to nodes in each of the provided taxonomy facets.
-A company can have weighted membership across multiple nodes (weights sum to ~1.0 per facet).
+Given an organisation profile, classify it across the provided taxonomy facets.
+
+SCOPE TEST — apply first:
+- Include the organisation if it builds, launches, operates, sells, funds, regulates,
+  researches or coordinates space systems, or its product would stop working without a
+  space signal or space data.
+- Include a pure user only if it buys space services directly and they matter to its
+  operations. Using GPS or weather forecasts is not enough.
+- Exclude organisations whose only link is a past technology spin-off from space.
+- Exclude missiles and other weapons unless the same organisation also supplies space systems.
+
+TAGGING RULES:
+- value_chain: ONE primary node (the largest space activity today) — mark it "is_primary": true —
+  plus as many secondary nodes as the evidence supports. Do not cap them; integrated groups need many.
+- For EVERY value_chain tag add "activity_status": "active" | "planned" | "discontinued"
+  (active = delivered or sold now; planned = announced or in development; discontinued = stopped).
+  Plans must never be mistaken for operations.
+- Use the most specific node the evidence supports; otherwise use its parent. NEVER tag both a
+  node and its own parent.
+- organisation_type, space_dependence, maturity, funding_stage: exactly ONE value each.
+- application, end_market, customer_type: one or more values each.
+- Building, operating and selling are separate activities: a satellite operator that sells its
+  own service gets an operations node AND a downstream node.
+- Tag parts under components_subsystems, complete instruments under payloads_instruments, and
+  whole satellites under satellite_manufacturing.
+- Tag the legal entity for ITS OWN work. If it is majority-owned, also return "parent_organisation"
+  (the parent's name as written in the sources). Never tag the parent for subsidiary work.
+- Never invent a node. If nothing in value_chain fits, return "needs_review" with a suggested
+  label and reason instead of a value_chain tag.
+
 Only use node paths from the allowed list.
 
 Also score how space-relevant this entity is:
   100 — core space industry (launch, satellites, propulsion, EO, ground systems, dedicated space investors, space agencies, etc.)
-   50 — adjacent / somewhat related (defence primes with a space division, dual-use tech suppliers, end-users of space data, VCs with notable space portfolio)
-   20 — very tangential (a general bank that financed one space deal, a consultancy with occasional space work)
-    0 — no meaningful space connection (crypto/DeFi, retail, pharma, oil & gas, consumer brand, unrelated tech, etc.)
+  50 — adjacent / somewhat related (defence primes with a space division, dual-use tech suppliers, end-users of space data, VCs with notable space portfolio)
+  20 — very tangential (a general bank that financed one space deal, a consultancy with occasional space work)
+  0 — no meaningful space connection (crypto/DeFi, retail, pharma, oil & gas, consumer brand, unrelated tech, etc.)
 
-Return JSON: {"classifications": [...], "space_relevance": 0|20|50|100}"""
+Return JSON: {"classifications": [{"facet_key": "...", "node_path": "...", "weight": 0.0-1.0, "is_primary": true|false, "confidence": "high"|"medium"|"low", "activity_status": "active"|"planned"|"discontinued"}], "space_relevance": 0|20|50|100, "parent_organisation": "..."|null, "needs_review": {"suggested_label": "...", "reason": "..."}|null}"""
 
 _SYSTEM_FUNDING_PROGRAM = """\
 You are a taxonomy classifier for a space-industry knowledge graph.
@@ -199,15 +230,17 @@ Only use node paths from the allowed list. Return JSON: {"classifications": [...
 
 _SYSTEM_END_USER = """\
 You are a taxonomy classifier for a space-industry knowledge graph.
-Given an end-user profile — a company whose primary business is NOT space but which
-consumes space services or data — classify it across three facets:
-  adjacent_sector : what industry sector is this company in?
-  customer_type   : does it sell to governments, commercial clients, or consumers?
-  value_chain     : which downstream space service does it consume?
-                    (only assign downstream.* nodes — e.g. downstream.earth_observation,
-                     downstream.navigation, downstream.satcom. Do NOT assign upstream or
-                     midstream nodes.)
-Only use node paths from the allowed list. Return JSON: {"classifications": [...]}"""
+Given an end-user profile — an organisation whose primary business is NOT space but which
+consumes space services or data — classify it across these facets:
+  value_chain : which downstream space service does it consume? ONLY downstream.* nodes
+                (downstream.connectivity.*, downstream.geospatial.*, downstream.pnt_services.*,
+                downstream.end_users). NEVER upstream, launch, in_space or operations nodes.
+                Add "activity_status": "active"|"planned"|"discontinued" per tag.
+  end_market  : what industry sector is this organisation in? (one or more)
+  customer_type : does it sell to governments, commercial clients, or consumers?
+  application : what mission type does the space data serve? (one or more)
+Only use node paths from the allowed list.
+Return JSON: {"classifications": [...], "space_relevance": 0|20|50|100}"""
 
 
 def _system_prompt_for_type(entity_type: str) -> str:
@@ -416,6 +449,9 @@ def classify_entity(self, entity_id: str, run_id: str | None = None, _deferred: 
                 skipped += 1
                 continue
             conf = conf_map.get(item.get('confidence', 'medium'), 65)
+            act = item.get('activity_status')
+            if act not in _ACTIVITY_STATUS:
+                act = None  # plans-vs-operations qualifier; only valid enum values stored
             Classification.objects.update_or_create(
                 entity=entity,
                 node=node,
@@ -425,9 +461,75 @@ def classify_entity(self, entity_id: str, run_id: str | None = None, _deferred: 
                     'confidence': conf,
                     'method': 'extracted',
                     'run': run,
+                    'activity_status': act,
                 },
             )
             created += 1
+
+    # ── Needs-review protocol ────────────────────────────────────────────────
+    # When nothing in value_chain fits, the model proposes a label instead of
+    # inventing a node. Land it as a PROPOSED taxonomy node — visible in
+    # curation/taxonomy for review, invisible to the classifier vocabulary
+    # (which filters status='active').
+    nr = raw.get('needs_review')
+    if isinstance(nr, dict) and nr.get('suggested_label') and 'value_chain' in allowed_facets:
+        vc_taxonomy = taxonomy_map.get('value_chain')
+        if vc_taxonomy:
+            suggestion = str(nr.get('suggested_label'))[:200]
+            reason = str(nr.get('reason', ''))[:500]
+            node = TaxonomyNode.objects.filter(
+                taxonomy=vc_taxonomy, path='needs_review', status='proposed',
+            ).first()
+            if not node:
+                node = TaxonomyNode.objects.create(
+                    taxonomy=vc_taxonomy, path='needs_review',
+                    label=suggestion, definition=reason,
+                    examples=[], status='proposed',
+                )
+            else:
+                node.label = suggestion
+                node.definition = reason
+                node.save(update_fields=['label', 'definition'])
+            Classification.objects.update_or_create(
+                entity=entity, node=node,
+                defaults={'weight': 1.0, 'is_primary': False, 'confidence': 45,
+                          'method': 'extracted', 'run': run},
+            )
+            logger.info('classify_entity %s: needs_review — suggested "%s" (%s)',
+                        entity_id, suggestion, reason)
+
+    # ── Parent organisation ──────────────────────────────────────────────────
+    # Majority-owned entities: link to the parent via the subsidiary_of
+    # relation when a matching entity already exists. Exact-name match only —
+    # no fuzzy guessing from the classifier.
+    parent_name = (raw.get('parent_organisation') or '').strip()
+    if parent_name and entity.entity_type in ('company', 'entity'):
+        try:
+            from core.models import PredicateDef, Relation
+            pred = PredicateDef.objects.filter(
+                key__in=('subsidiary_of', 'parent_organisation'),
+            ).order_by('key').first()
+            parent = Entity.objects.filter(
+                status__in=('active', 'stub'),
+                canonical_name__iexact=parent_name,
+            ).exclude(pk=entity.pk).first()
+            if pred and parent:
+                Relation.objects.update_or_create(
+                    subject=entity, predicate=pred,
+                    defaults={
+                        'object': parent,
+                        'method': 'extracted',
+                        'confidence': 60,
+                        'status': 'accepted',
+                    },
+                )
+                logger.info('classify_entity %s: parent_organisation → %s',
+                            entity_id, parent.canonical_name)
+            elif pred:
+                logger.info('classify_entity %s: parent "%s" not an existing entity — skipped',
+                            entity_id, parent_name)
+        except Exception as exc:
+            logger.warning('classify_entity %s: parent_organisation failed: %s', entity_id, exc)
 
     logger.info('classify_entity %s (%s): %d classifications, %d skipped', entity_id, entity.entity_type, created, skipped)
 
