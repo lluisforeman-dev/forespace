@@ -14,10 +14,8 @@ services:
       - key: DATABASE_URL
         sync: false          # set manually in Render dashboard (from Neon)
       - key: REDIS_URL
-        fromService:
-          name: eigengraph-redis
-          type: redis
-          property: connectionString
+        sync: false          # set manually — your one free Key Value instance
+                             # (Internal Connection String from the dashboard)
       - key: AI_API_KEY
         sync: false
       - key: AI_API_URL
@@ -69,10 +67,7 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
-        fromService:
-          name: eigengraph-redis
-          type: redis
-          property: connectionString
+        sync: false          # set manually — same Key Value instance as the web service
       - key: AI_API_KEY
         sync: false
       - key: AI_API_URL
@@ -107,10 +102,8 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
-        fromService:
-          name: eigengraph-redis
-          type: redis
-          property: connectionString
+        sync: false          # set manually: Internal Connection String of your
+                             # existing free Key Value instance (1 free max/account)
 
   - type: cron
     name: eigengraph-analytics
@@ -131,10 +124,8 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
-        fromService:
-          name: eigengraph-redis
-          type: redis
-          property: connectionString
+        sync: false          # set manually: Internal Connection String of your
+                             # existing free Key Value instance (1 free max/account)
 
   - type: cron
     name: eigengraph-freshness
@@ -155,10 +146,8 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
-        fromService:
-          name: eigengraph-redis
-          type: redis
-          property: connectionString
+        sync: false          # set manually: Internal Connection String of your
+                             # existing free Key Value instance (1 free max/account)
 
   - type: cron
     name: eigengraph-identity
@@ -180,14 +169,10 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
-        fromService:
-          name: eigengraph-redis
-          type: redis
-          property: connectionString
+        sync: false          # set manually: Internal Connection String of your
+                             # existing free Key Value instance (1 free max/account)
 
-  - type: redis
-    name: eigengraph-redis
-    region: frankfurt
-    plan: free
-    maxmemoryPolicy: allkeys-lru
-    ipAllowList: []
+# NOTE: no `type: redis` service here — Render allows one free Key Value
+# instance per account and it already exists on the account. Manage it in the
+# dashboard and set REDIS_URL manually on every service above. Crons dispatch
+# celery tasks, so they need REDIS_URL too (previously missing).
