@@ -14,6 +14,8 @@ _RATES: dict[str, tuple[float, float]] = {
     'meta-llama/llama-3.3-70b-instruct': (0.00059, 0.00079),
     'openai/gpt-4o-mini': (0.00015, 0.0006),
     'openai/gpt-4o': (0.0025, 0.01),
+    # OpenRouter list price Dec 2026: $0.10/M in, $0.50/M out
+    'openai/gpt-6-luna': (0.0001, 0.0005),
     'openai/gpt-5.6-luna': (0.003, 0.015),
     # Web-research variant of the main model (used by research_topic).
     # Priced as the base model — OpenRouter's small online surcharge not itemised.

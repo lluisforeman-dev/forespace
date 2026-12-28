@@ -1,11 +1,14 @@
 """EigenSearch-powered research task.
 
-Calls EigenSearch (via OpenRouter) which searches the web in real time,
-then writes four types of structured knowledge directly to the DB:
+Searches the web via Exa (api.exa.ai, EXA_KEY) — queries run first, the returned
+pages are handed to the model as its source pool, and the model writes four
+types of structured knowledge directly to the DB:
   1. Assertions  — key-value facts with confidence
   2. Events      — discrete moments in history (funding, launches, pivots, failures)
   3. Fragments   — rich narrative paragraphs (tech, strategy, challenges, competition)
   4. Relations   — typed graph edges between entities (supplies, invested_in, etc.)
+If Exa is unconfigured or returns nothing, falls back to letting the model
+search live via OpenRouter's web_search server tool.
 """
 import hashlib
 import json
@@ -40,7 +43,8 @@ _RESEARCH_COOLDOWN_H = 6
 
 _SYSTEM = """\
 You are a structured data extractor for a space-industry knowledge graph.
-Search the web for current, verifiable information and return JSON with THREE sections.
+Research the topic using the provided web sources (or a live web search when no
+sources are provided) and return JSON with FOUR sections.
 
 ━━ SECTION 1: claims ━━
 Structured key-value facts. For EACH claim:
@@ -553,16 +557,156 @@ def _is_space_relevant(name: str, entity_type: str = 'company') -> bool:
 
 
 def _eigensearch_web_tools(model: str) -> list | None:
-    """OpenRouter web-search wiring for the EigenSearch call.
+    """OpenRouter web-search wiring for the EigenSearch call — FALLBACK path.
 
-    Two interchangeable forms of the same plugin:
+    Only used when direct Exa search is unavailable (EXA_KEY unset or returned
+    nothing). Two interchangeable forms of the same plugin:
       ':online' suffix  → carried by the model slug itself
-      any other model   → explicit web_search tool, so cheaper or free models
-                          can search too
+      any other model   → explicit web_search server tool, so cheaper or free
+                          models can search too
     """
     if model.endswith(':online'):
         return None
     return [{'type': 'openrouter:web_search'}]
+
+
+# ── Exa — direct web search (primary EigenSearch path) ──────────────────────
+# OpenRouter's web plugin runs Exa on an OpenRouter-managed key and cannot
+# accept a BYO key. So we search FIRST (api.exa.ai, EXA_KEY), then hand the
+# returned pages to the model as its source pool. Provenance is unchanged:
+# the model cites the page URLs, and quote verification still fetches them
+# mechanically afterwards (§7c).
+
+_EXA_API_URL = 'https://api.exa.ai/search'
+_EXA_MAX_CHARS = 2500        # per-page text budget fed to the model
+
+
+def _exa_queries(topic: str, topic_type: str, search_angle: str | None) -> list[str]:
+    """Deterministic Exa queries for a research run (no LLM call needed).
+
+    Each query is a billed Exa request, so this stays capped at 3.
+    """
+    queries = [topic]
+    if search_angle:
+        queries.append(search_angle)
+    flavoured = {
+        'company': f'{topic} space company',
+        'funding': f'{topic} funding round investment valuation',
+        'funding_program': f'{topic} grant call eligibility award',
+        'research': f'{topic} publications papers conference space research',
+        'space_angle': f'{topic} space satellite aerospace',
+        'news': f'{topic} space news announcement',
+        'person': f'{topic} space aerospace career',
+    }
+    if topic_type in flavoured:
+        queries.append(flavoured[topic_type])
+    out: list[str] = []
+    for q in queries:
+        if q and q not in out:
+            out.append(q)
+    return out[:3]
+
+
+def _exa_search(query: str, num_results: int, start_published_date: str | None = None) -> list[dict]:
+    """One Exa /search call. Returns [{url, title, published_date, text}].
+
+    Never raises — a failed query just contributes no results (the run falls
+    back to fewer pages, or to the OpenRouter server tool if all fail).
+    """
+    import requests
+    payload: dict = {
+        'query': query,
+        'numResults': num_results,
+        'type': 'auto',
+        'contents': {'text': {'maxCharacters': _EXA_MAX_CHARS}},
+    }
+    if start_published_date:
+        payload['startPublishedDate'] = start_published_date
+    try:
+        resp = requests.post(
+            _EXA_API_URL,
+            headers={'x-api-key': settings.EXA_API_KEY},
+            json=payload,
+            timeout=30,
+        )
+        resp.raise_for_status()
+        return [
+            {
+                'url': ' '.join(str(r.get('url') or '').split()),
+                'title': str(r.get('title') or '').strip(),
+                'published_date': str(r.get('publishedDate') or '')[:10],
+                'text': str(r.get('text') or '').strip(),
+            }
+            for r in resp.json().get('results', [])
+        ]
+    except Exception as exc:
+        logger.warning('_exa_search "%s" failed: %s', query, exc)
+        return []
+
+
+def _exa_sources_block(results: list[dict], seen_urls: set[str]) -> str:
+    """Format Exa results as the model's only source pool.
+
+    With direct search the model cannot go find alternative pages, so
+    already-seen URLs are filtered out HERE (not merely discouraged in the
+    prompt). Returns '' when nothing usable survives filtering — the caller
+    then falls back to OpenRouter's server-tool search.
+    """
+    lines: list[str] = []
+    collected: set[str] = set()
+    for r in results:
+        url = r.get('url') or ''
+        if not url or url in seen_urls or url in collected:
+            continue
+        collected.add(url)
+        title = r.get('title') or url
+        when = f" (published {r['published_date']})" if r.get('published_date') else ''
+        text = ' '.join((r.get('text') or '').split())[:_EXA_MAX_CHARS]
+        lines.append(f'[{len(lines) + 1}] {url} — {title}{when}\n{text}')
+    if not lines:
+        return ''
+    return (
+        f'\n\n━━ WEB SOURCES ({len(lines)} pages found via Exa search) ━━\n'
+        f'A web search has ALREADY been performed — these are the results. Extract ONLY '
+        f'from the pages below. Every claim, event, fragment, and relation MUST cite one '
+        f'of these URLs as source_url (use the exact URL string). If a map-critical field '
+        f'(headquarters, employee_count, total_funding_usd, founding_year) is not present '
+        f'in these pages, leave it out — do NOT invent URLs or values.\n\n'
+        + '\n\n'.join(lines)
+    )
+
+
+def _seen_url_set(topic: str) -> set[str]:
+    """URLs to exclude from Exa results: everything this entity has ever been
+    researched from, plus anything fetched from any source in the last 14 days
+    (mirrors the seen-URL blocks — a source we already mined adds nothing)."""
+    from django.db.models import Q
+    from core.models import Entity
+    from core.normalize import normalize_name
+
+    seen: set[str] = set()
+    norm = normalize_name(topic)
+    entity = (
+        Entity.objects
+        .filter(status='active')
+        .filter(Q(canonical_name__iexact=topic) | Q(aliases__alias_norm=norm))
+        .first()
+    )
+    if entity:
+        seen.update(
+            Document.objects
+            .filter(assertions__entity=entity, url__isnull=False)
+            .exclude(url='')
+            .values_list('url', flat=True)
+        )
+    cutoff = datetime.now(tz=tz.utc) - timedelta(days=14)
+    seen.update(
+        Document.objects
+        .filter(url__isnull=False, fetched_at__gte=cutoff)
+        .exclude(url='')
+        .values_list('url', flat=True)[:200]
+    )
+    return {' '.join(u.split()) for u in seen}
 
 
 _TYPE_TO_TOPIC = {
@@ -1840,17 +1984,32 @@ def research_topic(self, topic: str, topic_type: str = 'company', cascade_depth:
         )
         return
 
+    # Web-search wiring — direct Exa first (EXA_KEY): search BEFORE the model
+    # call and hand it the returned pages as its source pool. OpenRouter's web
+    # plugin cannot use a BYO Exa key (server-side only). Fallback: EXA_KEY
+    # unset, or every query failed/filtered to nothing → let the model search
+    # live via OpenRouter's web_search server tool (see _eigensearch_web_tools).
+    exa_block = ''
+    if settings.EXA_API_KEY:
+        seen_urls = _seen_url_set(topic)
+        # news frames have a 7-day recency window — mirror it at the search level
+        start_date = None
+        if topic_type == 'news':
+            start_date = (datetime.now(tz=tz.utc) - timedelta(days=7)).strftime('%Y-%m-%d')
+        exa_results: list[dict] = []
+        for q in _exa_queries(topic, topic_type, search_angle):
+            exa_results.extend(_exa_search(q, settings.EXA_NUM_RESULTS, start_date))
+        exa_block = _exa_sources_block(exa_results, seen_urls)
+    if exa_block:
+        user_msg += exa_block
+
     run = ExtractionRun.objects.create(
         task=f'research_{topic_type}',
         prompt_sha256=hashlib.sha256(user_msg.encode()).hexdigest(),
         model=model,
-        code_version='eigensearch-v4',
+        code_version='eigensearch-v5',
     )
 
-    # Web-search wiring — two interchangeable OpenRouter forms:
-    #   ':online' suffix  → plugin carried by the model slug itself
-    #   any other model   → attach the explicit web_search tool, so cheaper
-    #                       (or free) models can search too
     call_kwargs = dict(
         model=model,
         messages=[
@@ -1860,7 +2019,7 @@ def research_topic(self, topic: str, topic_type: str = 'company', cascade_depth:
         max_tokens=30000,
         temperature=0,
     )
-    if not model.endswith(':online'):
+    if not exa_block and not model.endswith(':online'):
         call_kwargs['tools'] = _eigensearch_web_tools(model)
 
     try:

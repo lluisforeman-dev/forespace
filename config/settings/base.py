@@ -106,12 +106,20 @@ CELERY_TASK_EXPIRES = 43200
 # --- AI — OpenRouter (same keys as astronode) ---
 AI_API_KEY = env('AI_API_KEY', default='')
 AI_API_URL = env('AI_API_URL', default='https://openrouter.ai/api/v1')
-AI_MODEL = env('AI_MODEL', default='openai/gpt-5.6-luna')
-AI_MODEL_PROSE = env('AI_MODEL_PROSE', default='openai/gpt-5.6-luna')
-AI_MODEL_EIGENSEARCH = env('AI_MODEL_EIGENSEARCH', default='openai/gpt-5.6-luna:online')
+AI_MODEL = env('AI_MODEL', default='openai/gpt-6-luna')
+AI_MODEL_PROSE = env('AI_MODEL_PROSE', default='openai/gpt-6-luna')
+AI_MODEL_EIGENSEARCH = env('AI_MODEL_EIGENSEARCH', default='openai/gpt-6-luna')
 # Cheap model for mechanical tasks (triage, resolve, classify, dedup). Must differ
 # from AI_MODEL — triage alone is most of the call volume. render.yaml sets this too.
-AI_MODEL_FAST = env('AI_MODEL_FAST', default='openai/gpt-4o-mini')
+AI_MODEL_FAST = env('AI_MODEL_FAST', default='openai/gpt-6-luna')
+
+# --- Exa — direct web search for the EigenSearch research path ---
+# OpenRouter's web plugin runs Exa on an OpenRouter-managed key and cannot
+# accept a BYO key, so research_topic calls api.exa.ai directly with EXA_KEY
+# and hands the returned pages to the model as its source pool. Falls back to
+# OpenRouter's web_search server tool when EXA_KEY is unset or returns nothing.
+EXA_API_KEY = env('EXA_KEY', default='')
+EXA_NUM_RESULTS = env.int('EXA_NUM_RESULTS', default=8)
 
 # --- Mail — Hostinger SMTP (same as astronode) ---
 EMAIL_HOST = env('MAIL_SERVER', default='smtp.hostinger.com')
