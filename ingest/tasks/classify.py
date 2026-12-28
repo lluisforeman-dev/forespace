@@ -4,15 +4,16 @@ Builds an entity profile from accepted assertions, then asks the LLM to assign
 nodes from the appropriate taxonomy facets for this entity type.
 
 Facet routing per entity type:
-  company / investor / entity / university
-      → value_chain, orbit_regime, customer_type, maturity,
-        research_area, adjacent_sector
+  company / investor / entity
+      → value_chain, organisation_type, space_dependence, application,
+        end_market, customer_type, maturity, funding_stage, orbit_regime
   funding_program
       → funding_type only  (what KIND of instrument is this?)
   program
       → value_chain, orbit_regime  (what kind of space programme?)
-  person
-      → research_area only  (what field do they work in?)
+  person / university
+      → research_area (+ organisation_type for universities)
+        (what field do they work on — one facet, subject before technique)
   asset
       → value_chain, orbit_regime
   facility / geography / document_node / event
@@ -144,9 +145,9 @@ def _validate_entity_type(entity: Entity) -> str | None:
 # Taxonomy facets applicable to each entity type.
 # Entity types not listed here are skipped entirely.
 _FACETS_FOR_TYPE: dict[str, set[str]] = {
-    'company':          {'value_chain', 'organisation_type', 'space_dependence', 'application', 'end_market', 'customer_type', 'maturity', 'funding_stage', 'orbit_regime', 'research_area'},
+    'company':          {'value_chain', 'organisation_type', 'space_dependence', 'application', 'end_market', 'customer_type', 'maturity', 'funding_stage', 'orbit_regime'},
     'investor':         {'value_chain', 'organisation_type', 'customer_type', 'maturity'},
-    'entity':           {'value_chain', 'organisation_type', 'space_dependence', 'application', 'end_market', 'customer_type', 'maturity', 'funding_stage', 'orbit_regime', 'research_area'},
+    'entity':           {'value_chain', 'organisation_type', 'space_dependence', 'application', 'end_market', 'customer_type', 'maturity', 'funding_stage', 'orbit_regime'},
     'university':       {'research_area', 'organisation_type'},
     'funding_program':  {'funding_type'},
     'program':          {'value_chain', 'orbit_regime'},
@@ -211,16 +212,47 @@ Return JSON: {"classifications": [...]}"""
 
 _SYSTEM_PERSON = """\
 You are a taxonomy classifier for a space-industry knowledge graph.
-Given a person's profile, classify their primary research or professional area
-under the research_area taxonomy facet.
-Only use node paths from the allowed list.
+Given a person's profile, classify them under the research_area taxonomy facet:
+ONE facet — the field they work ON. Never their role or job title (founder,
+lawyer, engineer, professor — that is visible from their title and employer);
+the field is the signal. A lawyer working on electric-propulsion regulation is
+"electric propulsion", not "lawyer".
+
+TAGGING RULES:
+- One primary node (mark "is_primary": true) plus as many secondary nodes as the
+  evidence supports. Most people need one or two.
+- Tag the subject studied first, then the technique. A person using radar to
+  study ice sheets gets earth_science.cryosphere and remote_sensing.sar_radar.
+- Science about a place belongs in planetary_science; hardware and operations
+  for working there belong in exploration_technology.
+- Use the most specific node the evidence supports; otherwise use its parent.
+  NEVER tag both a node and its own parent.
+- Close calls: natural objects that could hit Earth go to
+  planetary_science.planetary_defence; satellites and debris go to
+  space_sustainability.debris.
+- Close calls: air, water and food systems (and suit physiology) go to
+  life_sciences.life_support; the habitat itself goes to
+  exploration_technology.surface_habitats; crewed vehicles and EVA hardware go
+  to exploration_technology.crew_systems.
+- Close calls: printing parts on Earth goes to
+  structures_materials.additive_manufacturing; manufacturing in orbit goes to
+  exploration_technology.servicing_assembly.
+- Close calls: observatory and space-telescope instruments go to
+  astronomy_astrophysics.instrumentation; other payload hardware goes to
+  spacecraft_technology.sensors_payloads; optical hardware engineering goes to
+  spacecraft_technology.optics_photonics.
+- Close calls: AI applied to Earth or planetary images belongs in
+  remote_sensing.data_methods, not autonomy_robotics.ai_autonomy.
+
+Only use node paths from the allowed list. Never invent a node. If nothing fits,
+return "needs_review" with a suggested label and reason instead of a tag.
 
 Also score how space-relevant this person is:
   100 — works primarily in the space industry
    50 — adjacent (dual-use research, defence, adjacent tech with space application)
    20 — very tangential
     0 — no meaningful space connection
-Return JSON: {"classifications": [...], "space_relevance": 0|20|50|100}"""
+Return JSON: {"classifications": [{"facet_key": "research_area", "node_path": "...", "weight": 0.0-1.0, "is_primary": true|false, "confidence": "high"|"medium"|"low"}], "space_relevance": 0|20|50|100, "needs_review": {"suggested_label": "...", "reason": "..."}|null}"""
 
 _SYSTEM_PROGRAM = """\
 You are a taxonomy classifier for a space-industry knowledge graph.
@@ -467,13 +499,16 @@ def classify_entity(self, entity_id: str, run_id: str | None = None, _deferred: 
             created += 1
 
     # ── Needs-review protocol ────────────────────────────────────────────────
-    # When nothing in value_chain fits, the model proposes a label instead of
-    # inventing a node. Land it as a PROPOSED taxonomy node — visible in
-    # curation/taxonomy for review, invisible to the classifier vocabulary
-    # (which filters status='active').
+    # When nothing in the applicable facet fits, the model proposes a label
+    # instead of inventing a node. Land it as a PROPOSED taxonomy node —
+    # visible in curation/taxonomy for review, invisible to the classifier
+    # vocabulary (which filters status='active').
+    review_facet = ('value_chain' if 'value_chain' in allowed_facets
+                    else 'research_area' if 'research_area' in allowed_facets
+                    else None)
     nr = raw.get('needs_review')
-    if isinstance(nr, dict) and nr.get('suggested_label') and 'value_chain' in allowed_facets:
-        vc_taxonomy = taxonomy_map.get('value_chain')
+    if isinstance(nr, dict) and nr.get('suggested_label') and review_facet:
+        vc_taxonomy = taxonomy_map.get(review_facet)
         if vc_taxonomy:
             suggestion = str(nr.get('suggested_label'))[:200]
             reason = str(nr.get('reason', ''))[:500]

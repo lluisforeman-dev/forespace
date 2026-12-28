@@ -2,13 +2,15 @@
 
 Two sources:
   FACETS       — legacy per-facet node lists still in use (orbit_regime,
-                 research_area, funding_type for event classification).
-  TAXONOMY_V2  — the improved value-chain taxonomy (verbatim text, parsed at
-                 seed time): value_chain, organisation_type, space_dependence,
-                 application, end_market, customer_type, maturity,
-                 funding_stage. `activity_status` is deliberately NOT a facet —
-                 it is a per-value_chain-tag enum encoded in the classifier
-                 prompt and stored on Classification.activity_status.
+                 funding_type for event classification).
+  TAXONOMY_V2  — the improved taxonomies (verbatim text, parsed at seed time):
+                 value_chain, organisation_type, space_dependence, application,
+                 end_market, customer_type, maturity, funding_stage, and the
+                 research_area field tree used to classify PERSONS and
+                 UNIVERSITIES (what they work on — science, engineering, law,
+                 policy). `activity_status` is deliberately NOT a facet — it is
+                 a per-value_chain-tag enum encoded in the classifier prompt
+                 and stored on Classification.activity_status.
 
 --deprecate-missing: marks nodes absent from TAXONOMY_V2 as deprecated
 (never deletes — old Classification rows keep their FK) and retires the
@@ -30,49 +32,6 @@ FACETS = {
             ('heo', 'HEO (highly elliptical)', 'Highly Elliptical Orbit — used for Arctic coverage and some observation missions.', ['Molniya']),
             ('cislunar', 'Cislunar', 'The region between Earth and the Moon including Lunar orbit. Artemis-era programmes.', ['NASA Artemis', 'Astrobotic']),
             ('interplanetary', 'Interplanetary', 'Missions beyond cislunar space: Mars, asteroids, outer planets.', ['SpaceX Starship', 'Rocket Lab CAPSTONE']),
-        ],
-    },
-    'research_area': {
-        'label': 'Research Area',
-        'nodes': [
-            ('propulsion', 'Propulsion Research', 'Academic and applied research into spacecraft and launch vehicle propulsion systems.', []),
-            ('propulsion.chemical', 'Chemical Propulsion Research', 'Research into liquid, solid, and hybrid chemical rocket propulsion.', ['NASA Marshall', 'DLR']),
-            ('propulsion.electric_ion', 'Electric & Ion Propulsion Research', 'Research into ion thrusters, Hall-effect thrusters, and other electric propulsion.', ['JPL', 'University of Michigan']),
-            ('propulsion.nuclear', 'Nuclear Propulsion Research', 'Research into nuclear thermal, nuclear electric, and pulsed nuclear propulsion.', ['NASA GRC', 'Los Alamos', 'USNC-Tech']),
-            ('propulsion.solar_sail', 'Solar Sail & Laser Propulsion', 'Photon-pressure and directed-energy propulsion concepts.', ['The Planetary Society', 'Breakthrough Starshot']),
-            ('structures_materials', 'Structures & Materials', 'Research into spacecraft structures, thermal protection, and advanced materials.', []),
-            ('structures_materials.thermal_protection', 'Thermal Protection Systems', 'Heat shields, ablatives, and reusable thermal protection for re-entry vehicles.', ['NASA Ames', 'ESA']),
-            ('structures_materials.composites', 'Composite Structures', 'Carbon-fibre, metal matrix, and other composite materials for space applications.', []),
-            ('structures_materials.additive_manufacturing', 'Additive Manufacturing', 'Metal and polymer 3D printing for rocket and spacecraft components.', ['NASA', 'ESA']),
-            ('autonomous_systems', 'Autonomous Systems', 'Research into spacecraft autonomy, guidance, and artificial intelligence.', []),
-            ('autonomous_systems.gnc', 'Guidance, Navigation & Control', 'Attitude determination, orbit determination, and autonomous manoeuvring.', ['MIT', 'Stanford']),
-            ('autonomous_systems.ai_ml', 'AI & Machine Learning for Space', 'Machine learning applied to mission planning, fault detection, and data analysis.', ['JPL', 'ESA']),
-            ('autonomous_systems.robotics', 'Space Robotics & Manipulation', 'Robotic arms, rovers, and autonomous assembly in space or on planetary surfaces.', ['NASA JPL', 'DLR']),
-            ('earth_observation', 'Earth Observation Science', 'Research into remote sensing methods and applications.', []),
-            ('earth_observation.sar_radar', 'SAR & Radar Remote Sensing', 'Synthetic aperture radar, microwave radiometry, and altimetry.', ['ESA', 'DLR']),
-            ('earth_observation.optical', 'Optical & Multispectral Imaging', 'Visible, near-IR, and multispectral satellite imaging science.', ['CNES', 'NASA GSFC']),
-            ('earth_observation.hyperspectral', 'Hyperspectral Sensing', 'Narrowband spectral imaging for mineral, vegetation, and atmospheric sensing.', []),
-            ('earth_observation.gnss_r', 'GNSS Reflectometry', 'Using reflected GNSS signals for ocean, land, and ice surface sensing.', ['ESA', 'NOAA']),
-            ('communications', 'Space Communications Research', 'Research into space communication systems, protocols, and architectures.', []),
-            ('communications.laser_optical', 'Free-Space Optical Communications', 'Laser-based space-to-ground and inter-satellite links.', ['NASA LLCD', 'ESA LCOT']),
-            ('communications.quantum', 'Quantum Communications', 'Quantum key distribution and entanglement-based communication from orbit.', ['Chinese Academy of Sciences', 'ESA']),
-            ('communications.delay_tolerant', 'Delay-Tolerant Networking', 'DTN protocols for deep-space and disruption-prone space communications.', ['NASA', 'ESA']),
-            ('space_environment', 'Space Environment & Sustainability', 'Research into the space environment and its impact on missions and the ecosystem.', []),
-            ('space_environment.debris', 'Space Debris & Mitigation', 'Debris tracking, collision avoidance, active removal, and end-of-life disposal.', ['ESA', 'NASA', 'Astroscale']),
-            ('space_environment.space_weather', 'Space Weather', 'Solar wind, geomagnetic storms, radiation belts, and their effects on spacecraft.', ['NOAA', 'ESA']),
-            ('space_environment.radiation', 'Radiation Effects on Electronics', 'Single-event effects, total ionising dose, and radiation-hardened design.', ['ESA ESTEC', 'NASA GSFC']),
-            ('life_sciences', 'Space Life Sciences', 'Research into biology, medicine, and human factors for long-duration spaceflight.', []),
-            ('life_sciences.human_factors', 'Human Factors & Habitability', 'Ergonomics, psychology, and crew performance in space environments.', ['NASA JSC', 'ESA EAC']),
-            ('life_sciences.astrobiology', 'Astrobiology & Biosignatures', 'Search for life, extremophiles, and planetary protection.', ['NASA Astrobiology Institute']),
-            ('life_sciences.biomedical', 'Space Medicine & Countermeasures', 'Bone loss, muscle atrophy, cardiovascular changes, and countermeasures for microgravity.', ['ESA', 'Roscosmos']),
-            ('planetary_science', 'Planetary Science', 'Research into the Moon, Mars, and other solar system bodies.', []),
-            ('planetary_science.lunar', 'Lunar Science & ISRU', 'Lunar geology, resource extraction, in-situ resource utilisation.', ['NASA', 'ESA', 'JAXA']),
-            ('planetary_science.mars', 'Mars Exploration', 'Mars atmosphere, geology, and human mission enabling research.', ['NASA JPL', 'ESA']),
-            ('planetary_science.small_bodies', 'Asteroids & Comets', 'Characterisation and potential resource extraction from small solar system bodies.', ['NASA OSIRIS-REx', 'ESA Hera']),
-            ('policy_economics', 'Space Policy & Economics', 'Research into space governance, law, market dynamics, and sustainability frameworks.', []),
-            ('policy_economics.law', 'Space Law & Governance', 'International space law, licensing, liability, and orbital slot regulation.', []),
-            ('policy_economics.markets', 'Space Market Economics', 'Commercial space market analysis, investment trends, and economic modelling.', []),
-            ('policy_economics.sustainability', 'Long-Term Space Sustainability', 'Space traffic management, frequency coordination, and sustainability guidelines.', ['UN COPUOS', 'ITU']),
         ],
     },
     'funding_type': {
@@ -342,6 +301,120 @@ TAXONOMY_V2 = {
   not_applicable: Not Applicable — Funding stage has no meaning for this organisation, such as an association or investor.
   undisclosed: Undisclosed — No reliable evidence available.
 """,
+    # ── research_area v2: the field tree for PERSONS and UNIVERSITIES ────────
+    # One facet: what the person works ON (science, engineering, law, policy,
+    # society) — never what they ARE (role labels live in job titles and the
+    # employer link). Subject first, then technique (radar ice-scientist →
+    # earth_science.cryosphere + remote_sensing.sar_radar).
+    'research_area': """
+  astronomy_astrophysics: Astronomy & Astrophysics — Study of the universe beyond the solar system.
+  astronomy_astrophysics.cosmology: Cosmology — Origin, structure and evolution of the universe, including dark matter and dark energy.
+  astronomy_astrophysics.galaxies: Galaxies & Interstellar Medium — Formation and evolution of galaxies, gas and dust, including the Milky Way.
+  astronomy_astrophysics.stars: Stellar Astrophysics — Formation, structure and evolution of stars and stellar remnants.
+  astronomy_astrophysics.exoplanets: Exoplanets — Detection and characterisation of planets around other stars.
+  astronomy_astrophysics.high_energy: High-Energy & Multi-Messenger — Black holes, X-rays, gamma rays, cosmic rays, neutrinos and gravitational-wave sources.
+  astronomy_astrophysics.instrumentation: Astronomical Instrumentation — Telescopes, detectors and techniques for observing on the ground or in space.
+  heliophysics: Heliophysics & Space Plasmas — The Sun, the solar wind and their interaction with planets.
+  heliophysics.solar_physics: Solar Physics — Solar interior, atmosphere, magnetic activity and eruptions.
+  heliophysics.magnetospheres: Magnetospheres & Space Plasmas — Solar wind, radiation belts and plasma processes around planets.
+  heliophysics.upper_atmosphere: Upper Atmosphere & Ionosphere — Thermosphere, ionosphere and reference atmospheres of Earth and planets.
+  heliophysics.space_weather: Space Weather — Forecasting of solar and geomagnetic conditions and their effects on technology.
+  planetary_science: Planetary Science — Origin, structure and processes of bodies in the solar system.
+  planetary_science.lunar: Lunar Science — Geology, interior, volatiles and history of the Moon.
+  planetary_science.mars: Mars Science — Geology, atmosphere, climate and past habitability of Mars.
+  planetary_science.inner_planets: Mercury & Venus — Surfaces, interiors and atmospheres of Mercury and Venus.
+  planetary_science.outer_planets: Outer Planets & Moons — Giant planets, rings and icy moons.
+  planetary_science.small_bodies: Asteroids, Comets & Meteorites — Small bodies, dust and returned samples.
+  planetary_science.planetary_defence: Planetary Defence — Detection, impact risk and deflection of near-Earth objects.
+  astrobiology: Astrobiology & SETI — Origin and search for life beyond Earth.
+  astrobiology.habitability_biosignatures: Habitability & Biosignatures — Habitable environments, extremophiles and signs of life.
+  astrobiology.planetary_protection: Planetary Protection — Prevention of biological contamination between Earth and other bodies.
+  astrobiology.seti: SETI — Search for signals or technology from intelligent life.
+  fundamental_physics: Fundamental Physics in Space — Relativity, gravitation, quantum physics and precision clocks tested in or from space.
+  earth_science: Earth System Science — Study of the Earth using satellite data. Choose by subject.
+  earth_science.atmosphere_weather: Atmosphere & Weather — Weather, clouds, aerosols and atmospheric composition.
+  earth_science.climate_carbon: Climate & Greenhouse Gases — Climate variability, carbon cycle and emissions.
+  earth_science.oceans: Oceans & Coasts — Sea level, circulation, ocean colour and coastal change.
+  earth_science.cryosphere: Cryosphere — Ice sheets, glaciers, sea ice and snow.
+  earth_science.land_ecosystems: Land, Water & Ecosystems — Vegetation, agriculture, hydrology, biodiversity and land use.
+  earth_science.solid_earth_geodesy: Solid Earth & Geodesy — Gravity, reference frames, ground deformation, earthquakes and volcanoes.
+  earth_science.hazards_society: Hazards & Human Activity — Disasters, urban areas, health and humanitarian uses of satellite data.
+  remote_sensing: Remote Sensing Methods — Sensors, algorithms and techniques for observing the Earth or planets. Choose by technique.
+  remote_sensing.optical: Optical & Multispectral — Visible, near-infrared and multispectral imaging.
+  remote_sensing.hyperspectral: Hyperspectral — Imaging spectroscopy in many narrow bands.
+  remote_sensing.thermal_infrared: Thermal Infrared — Surface temperature and thermal emission sensing.
+  remote_sensing.sar_radar: SAR, Radar & Altimetry — Active microwave sensing, including interferometry and radar altimetry.
+  remote_sensing.passive_microwave: Passive Microwave — Microwave radiometry and sounding.
+  remote_sensing.lidar: Lidar — Laser altimetry and atmospheric lidar.
+  remote_sensing.gnss_remote_sensing: GNSS Remote Sensing — Reflectometry and radio occultation using navigation signals.
+  remote_sensing.data_methods: Geospatial Data Methods — Calibration, data fusion, machine learning and processing of satellite data.
+  life_sciences: Space Life Sciences — Biology, medicine and human performance in space.
+  life_sciences.biology: Space Biology — Effects of space conditions on cells, microbes, plants and animals.
+  life_sciences.biomedical: Space Medicine & Physiology — Health, bone and muscle loss, countermeasures and medical care in flight.
+  life_sciences.radiation_health: Radiation Health — Biological effects of space radiation and protection of crews.
+  life_sciences.human_factors: Human Factors & Behaviour — Psychology, ergonomics, team performance and habitability.
+  life_sciences.life_support: Life Support & Space Food — Air, water, waste, food production, spacesuits and bioregenerative systems.
+  microgravity_science: Microgravity Physical Sciences — Fluids, combustion, materials, crystals and soft matter in reduced gravity.
+  propulsion: Propulsion Research — Engines and thrusters for launch vehicles and spacecraft.
+  propulsion.chemical: Chemical Propulsion — Liquid, solid and hybrid rockets, combustion and propellants.
+  propulsion.electric: Electric Propulsion — Hall-effect, gridded ion, electrospray and plasma thrusters.
+  propulsion.nuclear: Nuclear Propulsion — Nuclear thermal, nuclear electric and fusion propulsion.
+  propulsion.sails_beamed: Sails & Beamed Energy — Solar sails, tethers and laser or microwave-driven propulsion.
+  propulsion.air_breathing: Air-Breathing & Combined Cycle — Scramjets, combined-cycle engines and atmosphere-breathing thrusters.
+  aerothermodynamics: Aerodynamics, Re-Entry & Impact — Behaviour of vehicles and materials at high speed.
+  aerothermodynamics.hypersonics_reentry: Hypersonics & Re-Entry — High-speed flow, heating, entry, descent and landing aerodynamics.
+  aerothermodynamics.hypervelocity_impact: Hypervelocity Impact — Impact and penetration physics, including debris shielding tests.
+  structures_materials: Structures & Materials — Spacecraft and launcher structures, mechanisms and materials.
+  structures_materials.composites: Composite Structures — Carbon-fibre, metal-matrix and other composites.
+  structures_materials.additive_manufacturing: Additive Manufacturing — 3D printing of space hardware on Earth.
+  structures_materials.thermal_protection: Thermal Protection — Heat shields, ablatives and reusable protection materials.
+  structures_materials.deployables_mechanisms: Deployables & Mechanisms — Deployable structures, tribology, joints and release systems.
+  structures_materials.materials_environment: Materials in the Space Environment — Outgassing, atomic oxygen, radiation ageing and coatings.
+  spacecraft_technology: Spacecraft Technology — Subsystems and enabling technology for spacecraft.
+  spacecraft_technology.power_energy: Power & Energy — Solar cells, batteries, nuclear power sources and space-based solar power.
+  spacecraft_technology.thermal_control: Thermal Control & Cryogenics — Heat pipes, radiators, coolers and cryogenic storage.
+  spacecraft_technology.electronics_radiation: Electronics & Radiation Effects — Avionics, single-event effects and radiation-tolerant design.
+  spacecraft_technology.computing_software: Onboard Computing & Software — Flight software, data handling and orbital computing.
+  spacecraft_technology.sensors_payloads: Sensors & Payloads — Detectors, antennas and instrument engineering. Space optics belongs in optics_photonics.
+  spacecraft_technology.optics_photonics: Space Optics & Photonics — Telescopes, mirrors, lasers and precision optical hardware for space payloads.
+  spacecraft_technology.small_satellites: Small Satellites — CubeSat platforms, miniaturisation and low-cost missions.
+  astrodynamics_gnc: Astrodynamics & Control — Motion, navigation and control of spacecraft.
+  astrodynamics_gnc.orbital_mechanics: Orbital Mechanics & Trajectories — Mission trajectories, orbit determination and constellation design.
+  astrodynamics_gnc.guidance_control: Guidance, Navigation & Control — Attitude control, relative navigation, formation flying and landing guidance.
+  autonomy_robotics: Autonomy & Robotics — Systems that act with limited human control.
+  autonomy_robotics.ai_autonomy: AI & Autonomy — Autonomous planning, fault detection and onboard machine learning. Analysis of Earth images belongs in remote_sensing.data_methods.
+  autonomy_robotics.robotics: Space Robotics — Manipulators, rovers, docking and robotic assembly.
+  communications: Space Communications — Links, networks and architectures for space.
+  communications.radio_frequency: Radio-Frequency & Satellite Networks — Antennas, waveforms, spectrum use and satellite 5G or 6G networks.
+  communications.laser_optical: Optical Communications — Laser links between spacecraft and with the ground.
+  communications.quantum: Quantum Communications — Quantum key distribution and entanglement links.
+  communications.deep_space_networking: Deep-Space & Delay-Tolerant Networking — Protocols and links for long-delay or disrupted communications.
+  navigation_pnt: Positioning, Navigation & Timing — Satellite navigation science and technology.
+  navigation_pnt.gnss_signals: GNSS Signals & Precise Positioning — Signal design, receivers, corrections and integrity.
+  navigation_pnt.resilient_alternative: Resilient & Alternative PNT — Interference, spoofing, low-orbit navigation and lunar navigation.
+  mission_systems: Mission & Systems Engineering — Design and operation of complete missions.
+  mission_systems.systems_engineering: Systems Engineering & Mission Design — Architecture, optimisation, model-based engineering, cost and reliability.
+  mission_systems.launch_systems: Launch Systems — Launch vehicle design and launch operations.
+  mission_systems.launch_systems.reusability_recovery: Reuse & Recovery — Propulsive landing, booster recovery and rapid turnaround engineering.
+  mission_systems.ground_operations: Ground Systems & Operations — Mission control, scheduling and ground station technology.
+  mission_systems.testing_verification: Assembly, Integration & Test — Qualification, environmental testing and AIT engineering for space hardware.
+  mission_systems.cybersecurity: Space Cybersecurity — Security of spacecraft, links and ground systems.
+  exploration_technology: Exploration & In-Space Technology — Technology for working beyond or in Earth orbit.
+  exploration_technology.isru: Space Resources — Prospecting, extraction and use of local materials.
+  exploration_technology.surface_habitats: Habitats & Surface Systems — Habitats, construction, architecture, power and mobility on other bodies.
+  exploration_technology.servicing_assembly: In-Orbit Servicing & Manufacturing — Servicing, refuelling, assembly and manufacturing in orbit.
+  exploration_technology.crew_systems: Crewed Systems — Capsules, spaceplanes, spacesuits, EVA hardware and airlocks.
+  space_sustainability: Space Safety & Sustainability — Safe and lasting use of space.
+  space_sustainability.debris: Debris Modelling & Removal — Debris environment, mitigation, disposal and removal.
+  space_sustainability.situational_awareness: Tracking & Traffic Management — Object tracking, collision avoidance and traffic coordination.
+  space_sustainability.environmental_impact: Environmental Impact — Launch and re-entry emissions, life-cycle assessment, and effects on the night sky.
+  policy_society: Space Policy, Law & Society — Social science, humanities and legal research about space.
+  policy_society.law: Space Law & Governance — Treaties, licensing, liability, spectrum and orbital rights.
+  policy_society.policy_security: Policy & Security — National policy, geopolitics, defence and international cooperation.
+  policy_society.economics: Space Economics & Business — Markets, investment, impact assessment and business models.
+  policy_society.history_ethics: History, Culture & Ethics — History, anthropology, ethics, art and heritage of space activity.
+  policy_society.education_communication: Education & Communication Research — Teaching, public engagement and workforce studies.
+""",
 }
 
 # Facets this taxonomy version supersedes entirely — their nodes are retired.
@@ -441,7 +514,7 @@ class Command(BaseCommand):
 
         # ── Deprecate what this taxonomy version supersedes ──────────────────
         if options['deprecate_missing']:
-            for facet_key in ('value_chain', 'customer_type', 'maturity'):
+            for facet_key in ('value_chain', 'customer_type', 'maturity', 'research_area'):
                 new_paths = v2_paths.get(facet_key, set()) | {'needs_review'}
                 taxonomy = Taxonomy.objects.filter(key=facet_key).first()
                 if not taxonomy:
