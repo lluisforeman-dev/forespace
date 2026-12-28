@@ -320,6 +320,7 @@
           <strong style="font-size:12px">{{ run.task }}</strong>
           {% if run.stats.topic %}<span style="color:#7c3aed">· {{ run.stats.topic|truncatechars:34 }}</span>{% endif %}
           {% if run.status == 'failed' %}<span style="color:#dc2626;font-size:11px">· failed</span>{% endif %}
+          {% if run.status == 'running' %}<span style="color:#2563eb;font-size:11px">· {{ run.stats.stage|default:"working" }} · {{ run.started_at|timesince }} ago</span>{% endif %}
         </div>
         <div class="meta">
           {{ run.started_at|date:"H:i:s" }}
@@ -328,6 +329,9 @@
           {% if run.stats.relations %} · {{ run.stats.relations }} relations{% endif %}
           {% if run.stats.rejected %} · <span style="color:#dc2626">{{ run.stats.rejected }} rejected</span>{% endif %}
         </div>
+        {% if run.status == 'failed' and run.stats.error %}
+        <div class="meta" style="color:#dc2626" title="{{ run.stats.error }}">{{ run.stats.error|truncatechars:110 }}</div>
+        {% endif %}
         {% if run.stats.rejections %}
         <details style="margin:3px 0 0 15px">
           <summary style="color:#8a93a3;font-size:11px;cursor:pointer">Why {{ run.stats.rejected }} rejected?</summary>

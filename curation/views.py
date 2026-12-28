@@ -701,10 +701,16 @@ def research(request):
         running=Count('id', filter=Q(status='running')),
     )
 
+    # Live model-call feed — mirrors what OpenRouter's dashboard shows, but
+    # per-task: every chat completion lands here as it completes.
+    from core.models import LLMCall
+    llm_calls = LLMCall.objects.order_by('-called_at')[:30]
+
     return render(request, 'curation/research.html', {
         'runs': runs,
         'totals': totals,
         'entity_ids': entity_ids,
+        'llm_calls': llm_calls,
         'q': q,
         'status_filter': status_filter,
         'title': 'Research Progress',

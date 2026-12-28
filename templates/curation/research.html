@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load curation_tags %}
+{% load humanize curation_tags %}
 {% block title %}Research Progress — EigenGraph{% endblock %}
 {% block content %}
 <style>
@@ -88,19 +88,72 @@
               {{ t|truncatechars:60 }}
             {% endif %}
           {% endwith %}
+          {% if run.status == 'running' and run.stats.exa_queries %}
+            <div style="font-size:10.5px;color:#7c3aed;margin-top:2px;white-space:normal;">
+              Exa:{% for query in run.stats.exa_queries %} “{{ query|truncatechars:44 }}”{% if not forloop.last %} ·{% endif %}{% endfor %}
+              {% if run.stats.exa_pages %} — {{ run.stats.exa_pages }} pages{% endif %}
+            </div>
+          {% endif %}
         </td>
         <td style="font-size:12px;color:#666">{{ run.task }}</td>
         <td>
           <span class="badge-status status-{{ run.status }}">{{ run.status }}</span>
+          {% if run.status == 'running' and run.stats.stage %}
+            <div style="font-size:10px;color:#1e40af;margin-top:3px">{{ run.stats.stage }}</div>
+          {% elif run.status == 'failed' and run.stats.error %}
+            <div style="font-size:10px;color:#991b1b;margin-top:3px;max-width:220px;white-space:normal" title="{{ run.stats.error }}">{{ run.stats.error|truncatechars:90 }}</div>
+          {% elif run.status == 'completed' and run.finished_at %}
+            <div style="font-size:10px;color:#888;margin-top:3px">{{ run.started_at|timesince:run.finished_at }}</div>
+          {% endif %}
         </td>
         <td class="num-cell">{{ run.stats.accepted|default:"—" }}</td>
         <td class="num-cell">{{ run.stats.events|default:"—" }}</td>
         <td class="num-cell">{{ run.stats.fragments|default:"—" }}</td>
         <td class="num-cell">{{ run.stats.relations|default:"—" }}</td>
-        <td style="font-size:12px;color:#888;white-space:nowrap">{{ run.started_at|date:"M d H:i" }}</td>
+        <td style="font-size:12px;color:#888;white-space:nowrap">
+          {{ run.started_at|date:"M d H:i" }}
+          {% if run.status == 'running' %}
+            <div style="font-size:10px;color:#1e40af">{{ run.started_at|timesince }} ago</div>
+          {% endif %}
+        </td>
       </tr>
       {% empty %}
       <tr><td colspan="8" style="padding:20px;text-align:center;color:#aaa">No runs found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Live model-call feed -->
+<div class="card" style="margin-top:24px;padding:0;overflow:hidden;">
+  <div style="padding:12px 14px;border-bottom:1px solid #eee;font-size:13px;font-weight:600;color:#1a1a2e;">
+    Model calls — live feed <span style="font-weight:400;color:#888;font-size:11.5px;">(every chat completion as it lands, newest first)</span>
+  </div>
+  <table style="width:100%;border-collapse:collapse;">
+    <thead>
+      <tr style="background:#f8f9fa;font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.5px;">
+        <th style="padding:8px 10px;text-align:left;font-weight:600">Time</th>
+        <th style="padding:8px 6px;text-align:left;font-weight:600">Task</th>
+        <th style="padding:8px 6px;text-align:left;font-weight:600">Model</th>
+        <th style="padding:8px 6px;text-align:right;font-weight:600">Tokens in</th>
+        <th style="padding:8px 6px;text-align:right;font-weight:600">Tokens out</th>
+        <th style="padding:8px 6px;text-align:right;font-weight:600">Duration</th>
+        <th style="padding:8px 10px;text-align:right;font-weight:600">Cost</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in llm_calls %}
+      <tr style="font-size:12.5px;border-bottom:1px solid #f0f0f0;">
+        <td style="padding:6px 10px;color:#888;white-space:nowrap">{{ c.called_at|date:"H:i:s" }}</td>
+        <td style="padding:6px 6px;color:#1a1a2e">{{ c.task }}</td>
+        <td style="padding:6px 6px;color:#666;font-size:11.5px">{{ c.model|truncatechars:34 }}</td>
+        <td class="num-cell" style="padding:6px 6px">{{ c.tokens_in|intcomma }}</td>
+        <td class="num-cell" style="padding:6px 6px">{{ c.tokens_out|intcomma }}</td>
+        <td class="num-cell" style="padding:6px 6px">{% if c.duration_ms %}{{ c.duration_ms }}ms{% else %}—{% endif %}</td>
+        <td class="num-cell" style="padding:6px 10px">${{ c.cost_usd|floatformat:5 }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" style="padding:16px;text-align:center;color:#aaa">No model calls yet.</td></tr>
       {% endfor %}
     </tbody>
   </table>

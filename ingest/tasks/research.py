@@ -1973,6 +1973,8 @@ def research_topic(self, topic: str, topic_type: str = 'company', cascade_depth:
     # call and hand it the returned pages as its source pool. If Exa is
     # unconfigured or every query fails, log it and run the model anyway
     # (no sources — it will come back near-empty rather than hallucinate URLs).
+    exa_queries = _exa_queries(topic, topic_type, search_angle)
+    exa_pages = 0
     exa_block = ''
     if settings.EXA_API_KEY:
         seen_urls = _seen_url_set(topic)
@@ -1981,8 +1983,9 @@ def research_topic(self, topic: str, topic_type: str = 'company', cascade_depth:
         if topic_type == 'news':
             start_date = (datetime.now(tz=tz.utc) - timedelta(days=7)).strftime('%Y-%m-%d')
         exa_results: list[dict] = []
-        for q in _exa_queries(topic, topic_type, search_angle):
+        for q in exa_queries:
             exa_results.extend(_exa_search(q, settings.EXA_NUM_RESULTS, start_date))
+        exa_pages = len(exa_results)
         exa_block = _exa_sources_block(exa_results, seen_urls)
     if exa_block:
         user_msg += exa_block
@@ -1994,11 +1997,21 @@ def research_topic(self, topic: str, topic_type: str = 'company', cascade_depth:
             topic, topic_type,
         )
 
+    # Live progress: topic + stage + what Exa was asked are written at creation
+    # and updated as the run advances, so Pipeline activity / /research show
+    # what is happening WHILE it happens (stats used to be written only at the
+    # end — a running row was a black box).
     run = ExtractionRun.objects.create(
         task=f'research_{topic_type}',
         prompt_sha256=hashlib.sha256(user_msg.encode()).hexdigest(),
         model=model,
         code_version='eigensearch-v6',
+        stats={
+            'topic': topic,
+            'stage': 'llm_extracting' if exa_block else 'no_sources',
+            'exa_queries': exa_queries,
+            'exa_pages': exa_pages,
+        },
     )
 
     call_kwargs = dict(
@@ -2022,7 +2035,8 @@ def research_topic(self, topic: str, topic_type: str = 'company', cascade_depth:
         logger.error('research_topic "%s" error: %s', topic, exc)
         run.status = 'failed'
         run.finished_at = timezone.now()
-        run.save(update_fields=['status', 'finished_at'])
+        run.stats = {**(run.stats or {}), 'stage': 'failed', 'error': str(exc)[:300]}
+        run.save(update_fields=['status', 'finished_at', 'stats'])
         # 402 = out of credits — pause everything and raise the operator alert
         if '402' in str(exc):
             import redis as _redis
@@ -2033,6 +2047,10 @@ def research_topic(self, topic: str, topic_type: str = 'company', cascade_depth:
             logger.warning('research_topic: 402 out of credits — paused + operator alerted')
             return
         raise self.retry(exc=exc)
+
+    # Extraction done — storing to the graph (quick, but visible)
+    run.stats = {**(run.stats or {}), 'stage': 'storing'}
+    run.save(update_fields=['stats'])
 
     claims    = data.get('claims', [])
     events    = data.get('events', [])
@@ -2181,6 +2199,9 @@ def research_topic(self, topic: str, topic_type: str = 'company', cascade_depth:
         'relations':  relations_stored,
         'topic':      topic,
         'rejections': rejection_log,
+        'stage':      'done',
+        'exa_queries': run.stats.get('exa_queries', []) if run.stats else [],
+        'exa_pages':   run.stats.get('exa_pages', 0) if run.stats else 0,
     }
     run.save(update_fields=['status', 'finished_at', 'stats'])
     logger.info(
