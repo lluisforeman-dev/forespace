@@ -1,8 +1,10 @@
 Django==4.2.17
 psycopg2-binary>=2.9
 django-environ>=0.11
-celery[redis]>=5.3
-redis==5.0.8
+celery[redis]==5.6.3
+# kombu 5.6.2 declares redis>=4.5.2,<6.5 but its runtime check requires >=6.1.0 —
+# 6.4.0 is the newest release satisfying both (redis-py 8.x needs kombu 5.7+).
+redis==6.4.0
 pgvector>=0.3
 openai==1.35.14
 httpx<0.28.0
