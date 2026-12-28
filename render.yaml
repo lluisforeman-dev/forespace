@@ -95,7 +95,7 @@ services:
     buildCommand: pip install --upgrade pip && pip install -r requirements.txt
     schedule: "0 6 * * *"    # 06:00 UTC daily
     startCommand: python manage.py run_scheduled_sources --settings=config.settings.prod
-    plan: free
+    plan: starter   # cron has no free tier; billed per second of runtime
     envVars:
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings.prod
@@ -119,7 +119,7 @@ services:
     buildCommand: pip install --upgrade pip && pip install -r requirements.txt
     schedule: "0 */6 * * *"  # every 6 hours
     startCommand: python manage.py warm_analytics_cache --settings=config.settings.prod
-    plan: free
+    plan: starter   # cron has no free tier; billed per second of runtime
     envVars:
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings.prod
@@ -143,7 +143,7 @@ services:
     buildCommand: pip install --upgrade pip && pip install -r requirements.txt
     schedule: "0 5 * * *"    # 05:00 UTC daily, before the feed scheduler
     startCommand: python manage.py refresh_stale_facts --apply --limit 25 --settings=config.settings.prod
-    plan: free
+    plan: starter   # cron has no free tier; billed per second of runtime
     envVars:
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings.prod
@@ -168,7 +168,7 @@ services:
     schedule: "0 4 * * 0"    # Sundays 04:00 UTC — anchor new entities to Wikidata/domains,
     # then heal resolution debris (LLM arbitration runs here: the API key lives on Render)
     startCommand: python manage.py anchor_identifiers --limit 300 --settings=config.settings.prod && python manage.py heal_entity_fragments --apply --limit 20 --settings=config.settings.prod
-    plan: free
+    plan: starter   # cron has no free tier; billed per second of runtime
     envVars:
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings.prod
