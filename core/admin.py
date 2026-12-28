@@ -24,6 +24,16 @@ class DocumentAdmin(admin.ModelAdmin):
     raw_id_fields = ['source']
     readonly_fields = ['fetched_at', 'content_sha256']
 
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        # The changelist must not pull raw_content/text_content (full page
+        # text, up to 2 MB per row × 100 rows per page) — that alone could
+        # eat Neon's monthly transfer quota on every admin page view.
+        # Detail and form views still load every field.
+        if getattr(request.resolver_match, 'action', None) == 'changelist':
+            return qs.defer('raw_content', 'text_content')
+        return qs
+
 
 @admin.register(ExtractionRun)
 class ExtractionRunAdmin(admin.ModelAdmin):
