@@ -22,12 +22,6 @@ services:
         value: https://openrouter.ai/api/v1
       - key: AI_MODEL
         value: openai/gpt-6-luna
-      - key: AI_MODEL_PROSE
-        value: openai/gpt-6-luna
-      - key: AI_MODEL_EIGENSEARCH
-        value: openai/gpt-6-luna
-      - key: AI_MODEL_FAST
-        value: openai/gpt-6-luna
       - key: EXA_KEY
         sync: false
       - key: STRIPE_SECRET_KEY
@@ -73,12 +67,6 @@ services:
       - key: AI_API_URL
         value: https://openrouter.ai/api/v1
       - key: AI_MODEL
-        value: openai/gpt-6-luna
-      - key: AI_MODEL_PROSE
-        value: openai/gpt-6-luna
-      - key: AI_MODEL_EIGENSEARCH
-        value: openai/gpt-6-luna
-      - key: AI_MODEL_FAST
         value: openai/gpt-6-luna
       - key: EXA_KEY
         sync: false

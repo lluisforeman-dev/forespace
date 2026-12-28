@@ -523,7 +523,7 @@ def _llm_pick_candidate(mention: str, entity_type: str, candidates: list,
             user_msg += f'\n\nDocument context: {subject_context}'
 
         resp = client.chat.completions.create(
-            model=settings.AI_MODEL_FAST,
+            model=settings.AI_MODEL,
             messages=[
                 {'role': 'system', 'content': get_prompt('resolve_entity', _PICK_SYSTEM)},
                 {'role': 'user', 'content': user_msg},
@@ -532,7 +532,7 @@ def _llm_pick_candidate(mention: str, entity_type: str, candidates: list,
             max_tokens=120,
             temperature=0,
         )
-        log_call('resolve', settings.AI_MODEL_FAST, resp)
+        log_call('resolve', settings.AI_MODEL, resp)
         raw = (resp.choices[0].message.content or '').strip()
         if not raw:
             return None, 'low'
@@ -602,7 +602,7 @@ def _llm_disambiguate(mention: str, entity_type: str, candidates: list,
             blocks='\n'.join(blocks),
         )
         resp = client.chat.completions.create(
-            model=settings.AI_MODEL_FAST,
+            model=settings.AI_MODEL,
             messages=[
                 {'role': 'system', 'content': _DISAMBIG_SYSTEM},
                 {'role': 'user', 'content': user_msg},
@@ -611,7 +611,7 @@ def _llm_disambiguate(mention: str, entity_type: str, candidates: list,
             max_tokens=30,
             temperature=0,
         )
-        log_call('resolve', settings.AI_MODEL_FAST, resp)
+        log_call('resolve', settings.AI_MODEL, resp)
         raw = (resp.choices[0].message.content or '').strip()
         if not raw:
             return None, 'low'
@@ -739,7 +739,7 @@ def _llm_known_entity(mention: str, entity_type: str, subject_context: str = '')
             user_content += f'\n\nDocument context: {subject_context}'
 
         resp = client.chat.completions.create(
-            model=settings.AI_MODEL_FAST,
+            model=settings.AI_MODEL,
             messages=[
                 {'role': 'system', 'content': _LLM_RESOLVE_SYSTEM},
                 {'role': 'user', 'content': user_content},
@@ -748,7 +748,7 @@ def _llm_known_entity(mention: str, entity_type: str, subject_context: str = '')
             max_tokens=80,
             temperature=0,
         )
-        log_call('resolve', settings.AI_MODEL_FAST, resp)
+        log_call('resolve', settings.AI_MODEL, resp)
         raw = (resp.choices[0].message.content or '').strip()
         if not raw:
             return None, None
@@ -848,7 +848,7 @@ def _llm_verify_entity(
         )
 
         resp = client.chat.completions.create(
-            model=settings.AI_MODEL_FAST,
+            model=settings.AI_MODEL,
             messages=[
                 {'role': 'system', 'content': _LLM_RESOLVE_SYSTEM},
                 {'role': 'user', 'content': user_msg},
@@ -857,7 +857,7 @@ def _llm_verify_entity(
             max_tokens=60,
             temperature=0,
         )
-        log_call('resolve', settings.AI_MODEL_FAST, resp)
+        log_call('resolve', settings.AI_MODEL, resp)
         raw = (resp.choices[0].message.content or '').strip()
         if not raw:
             return False
@@ -952,7 +952,7 @@ def _fetch_aliases(canonical_name: str, entity_type: str, context: str = '') -> 
         if context:
             user_content += f'\n\nContext:\n{context[:600]}'
         resp = client.chat.completions.create(
-            model=settings.AI_MODEL_FAST,
+            model=settings.AI_MODEL,
             messages=[
                 {'role': 'system', 'content': get_prompt('alias_enrichment', _ALIAS_SYSTEM)},
                 {'role': 'user', 'content': user_content},
@@ -961,7 +961,7 @@ def _fetch_aliases(canonical_name: str, entity_type: str, context: str = '') -> 
             max_tokens=300,
             temperature=0,
         )
-        log_call('alias_enrichment', settings.AI_MODEL_FAST, resp)
+        log_call('alias_enrichment', settings.AI_MODEL, resp)
         raw = (resp.choices[0].message.content or '').strip()
         if not raw:
             return []

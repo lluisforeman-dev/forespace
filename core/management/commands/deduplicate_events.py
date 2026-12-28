@@ -1,6 +1,6 @@
 """
 One-time cleanup: find duplicate Event rows (same entity + type + title + date),
-synthesise their descriptions with AI_MODEL_FAST, keep the oldest row, merge
+synthesise their descriptions with AI_MODEL, keep the oldest row, merge
 participants, and delete the redundant rows.
 
 Usage:

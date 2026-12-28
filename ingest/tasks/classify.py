@@ -109,7 +109,7 @@ def _validate_entity_type(entity: Entity) -> str | None:
         return None  # not enough signal — do not guess
     try:
         resp = get_client().chat.completions.create(
-            model=settings.AI_MODEL_FAST,
+            model=settings.AI_MODEL,
             messages=[
                 {'role': 'system', 'content': _TYPE_AUDIT_SYSTEM},
                 {'role': 'user', 'content': _TYPE_AUDIT_USER.format(
@@ -120,7 +120,7 @@ def _validate_entity_type(entity: Entity) -> str | None:
             max_tokens=40,
             temperature=0,
         )
-        log_call('classify', settings.AI_MODEL_FAST, resp, entity=entity)
+        log_call('classify', settings.AI_MODEL, resp, entity=entity)
         raw = (resp.choices[0].message.content or '').strip()
         if not raw:
             return None
@@ -312,7 +312,7 @@ def classify_entity(self, entity_id: str, run_id: str | None = None, _deferred: 
         return
 
     system_prompt = _system_prompt_for_type(entity.entity_type)
-    model = settings.AI_MODEL_FAST
+    model = settings.AI_MODEL
     user_msg = f'{profile}\n\nAllowed taxonomy nodes:\n{vocab}'
 
     try:

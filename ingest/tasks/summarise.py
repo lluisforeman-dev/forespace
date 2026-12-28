@@ -125,7 +125,7 @@ def _world_knowledge_summary(entity_id: str, entity, brief: bool = False) -> dic
         f'{instruction}'
     )
 
-    model = settings.AI_MODEL_FAST
+    model = settings.AI_MODEL
     try:
         t0 = time.monotonic()
         resp = get_client().chat.completions.create(
@@ -292,7 +292,7 @@ def synthesise_entity_summary(self, entity_id: str):
         f'Synthesise a summary.'
     )
 
-    model = settings.AI_MODEL_FAST if condensed else settings.AI_MODEL
+    model = settings.AI_MODEL
     try:
         t0 = time.monotonic()
         resp = get_client().chat.completions.create(

@@ -7,8 +7,8 @@ types of structured knowledge directly to the DB:
   2. Events      — discrete moments in history (funding, launches, pivots, failures)
   3. Fragments   — rich narrative paragraphs (tech, strategy, challenges, competition)
   4. Relations   — typed graph edges between entities (supplies, invested_in, etc.)
-If Exa is unconfigured or returns nothing, falls back to letting the model
-search live via OpenRouter's web_search server tool.
+Exa is the only search path: if it is unavailable the run logs a warning and
+proceeds model-only (no OpenRouter web-search fallback).
 """
 import hashlib
 import json
@@ -43,8 +43,7 @@ _RESEARCH_COOLDOWN_H = 6
 
 _SYSTEM = """\
 You are a structured data extractor for a space-industry knowledge graph.
-Research the topic using the provided web sources (or a live web search when no
-sources are provided) and return JSON with FOUR sections.
+Research the topic using the provided web sources and return JSON with FOUR sections.
 
 ━━ SECTION 1: claims ━━
 Structured key-value facts. For EACH claim:
@@ -436,10 +435,10 @@ add a clarifying term like "space", "aerospace", "satellite", etc.)."""
 
 
 def _generate_search_angles(topic: str, entity_type: str) -> list[str]:
-    """Use AI_MODEL_FAST to generate 3 diverse search angles for a company/entity."""
+    """Use AI_MODEL to generate 3 diverse search angles for a company/entity."""
     try:
         resp = get_client().chat.completions.create(
-            model=settings.AI_MODEL_FAST,
+            model=settings.AI_MODEL,
             messages=[
                 {'role': 'system', 'content': get_prompt('research_angles', _ANGLES_SYSTEM)},
                 {'role': 'user', 'content': f'Entity: {topic}\nType: {entity_type}'},
@@ -448,7 +447,7 @@ def _generate_search_angles(topic: str, entity_type: str) -> list[str]:
             max_tokens=200,
             temperature=0.3,
         )
-        log_call('search_angles', settings.AI_MODEL_FAST, resp)
+        log_call('search_angles', settings.AI_MODEL, resp)
         content = resp.choices[0].message.content
         if not content:
             return []
@@ -556,26 +555,12 @@ def _is_space_relevant(name: str, entity_type: str = 'company') -> bool:
     return True
 
 
-def _eigensearch_web_tools(model: str) -> list | None:
-    """OpenRouter web-search wiring for the EigenSearch call — FALLBACK path.
-
-    Only used when direct Exa search is unavailable (EXA_KEY unset or returned
-    nothing). Two interchangeable forms of the same plugin:
-      ':online' suffix  → carried by the model slug itself
-      any other model   → explicit web_search server tool, so cheaper or free
-                          models can search too
-    """
-    if model.endswith(':online'):
-        return None
-    return [{'type': 'openrouter:web_search'}]
-
-
-# ── Exa — direct web search (primary EigenSearch path) ──────────────────────
-# OpenRouter's web plugin runs Exa on an OpenRouter-managed key and cannot
-# accept a BYO key. So we search FIRST (api.exa.ai, EXA_KEY), then hand the
-# returned pages to the model as its source pool. Provenance is unchanged:
-# the model cites the page URLs, and quote verification still fetches them
-# mechanically afterwards (§7c).
+# ── Exa — the only web search path ──────────────────────────────────────────
+# Search FIRST (api.exa.ai, EXA_KEY), then hand the returned pages to the
+# model as its source pool. Provenance is unchanged: the model cites the page
+# URLs, and quote verification still fetches them mechanically afterwards (§7c).
+# There is deliberately NO fallback to OpenRouter's web-search tooling: if Exa
+# is unavailable the run proceeds model-only and logs a warning.
 
 _EXA_API_URL = 'https://api.exa.ai/search'
 _EXA_MAX_CHARS = 2500        # per-page text budget fed to the model
@@ -730,7 +715,7 @@ _VALID_TOPIC_TYPES = {'company', 'news', 'question', 'space_angle', 'research', 
 def _synthesise_event_description(existing: str, new: str, title: str) -> str:
     """
     Merge two descriptions of the same event from different sources into one
-    richer, more complete description using AI_MODEL_FAST.
+    richer, more complete description using AI_MODEL.
     Falls back to the longer description if the LLM call fails.
     """
     # Skip synthesis if texts are nearly identical (>85% word overlap)
@@ -752,12 +737,12 @@ def _synthesise_event_description(existing: str, new: str, title: str) -> str:
     )
     try:
         resp = get_client().chat.completions.create(
-            model=settings.AI_MODEL_FAST,
+            model=settings.AI_MODEL,
             messages=[{'role': 'user', 'content': prompt}],
             max_tokens=300,
             temperature=0,
         )
-        log_call('event_synthesis', settings.AI_MODEL_FAST, resp)
+        log_call('event_synthesis', settings.AI_MODEL, resp)
         result = (resp.choices[0].message.content or '').strip()
         if result:
             return result
@@ -768,7 +753,7 @@ def _synthesise_event_description(existing: str, new: str, title: str) -> str:
 
 def _is_same_story(desc_a: str, desc_b: str, title_a: str, title_b: str) -> bool:
     """
-    Ask AI_MODEL_FAST whether two event descriptions are the same real-world
+    Ask AI_MODEL whether two event descriptions are the same real-world
     announcement covered by different sources. Returns True if yes.
     Fast shortcut: if word-overlap on titles+descriptions is already >70%, assume yes.
     """
@@ -791,12 +776,12 @@ def _is_same_story(desc_a: str, desc_b: str, title_a: str, title_b: str) -> bool
     )
     try:
         resp = get_client().chat.completions.create(
-            model=settings.AI_MODEL_FAST,
+            model=settings.AI_MODEL,
             messages=[{'role': 'user', 'content': prompt}],
             max_tokens=5,
             temperature=0,
         )
-        log_call('event_same_story', settings.AI_MODEL_FAST, resp)
+        log_call('event_same_story', settings.AI_MODEL, resp)
         answer = (resp.choices[0].message.content or '').strip().lower()
         return answer.startswith('yes')
     except Exception as exc:
@@ -1142,14 +1127,14 @@ def _parse_address_structured(address: str) -> dict | None:
 
 def _llm_parse_address(address: str) -> dict | None:
     """
-    Use AI_MODEL_FAST to parse any address string into structured fields.
+    Use AI_MODEL to parse any address string into structured fields.
     Handles floor/unit qualifiers, non-English formats, and unusual layouts.
     Returns dict with keys: street, postalcode, city, country (any may be None).
     """
     import json as _json
     try:
         resp = get_client().chat.completions.create(
-            model=settings.AI_MODEL_FAST,
+            model=settings.AI_MODEL,
             messages=[{
                 'role': 'user',
                 'content': (
@@ -1389,7 +1374,7 @@ def classify_supply_chain(entity_id: str):
     )
     try:
         resp = get_client().chat.completions.create(
-            model=settings.AI_MODEL_FAST,
+            model=settings.AI_MODEL,
             messages=[{'role': 'user', 'content': prompt}],
             response_format={'type': 'json_object'},
             max_tokens=200,
@@ -1962,7 +1947,7 @@ def research_topic(self, topic: str, topic_type: str = 'company', cascade_depth:
             f'{_seen_block(seen)}'
         )
 
-    model = settings.AI_MODEL_EIGENSEARCH
+    model = settings.AI_MODEL
 
     # Fresh-research guard: worker restarts redeliver queued tasks (Celery
     # is at-least-once), and a deploy drains the backlog — re-running
@@ -1984,11 +1969,10 @@ def research_topic(self, topic: str, topic_type: str = 'company', cascade_depth:
         )
         return
 
-    # Web-search wiring — direct Exa first (EXA_KEY): search BEFORE the model
-    # call and hand it the returned pages as its source pool. OpenRouter's web
-    # plugin cannot use a BYO Exa key (server-side only). Fallback: EXA_KEY
-    # unset, or every query failed/filtered to nothing → let the model search
-    # live via OpenRouter's web_search server tool (see _eigensearch_web_tools).
+    # Web-search wiring — Exa is the ONLY search path. Search BEFORE the model
+    # call and hand it the returned pages as its source pool. If Exa is
+    # unconfigured or every query fails, log it and run the model anyway
+    # (no sources — it will come back near-empty rather than hallucinate URLs).
     exa_block = ''
     if settings.EXA_API_KEY:
         seen_urls = _seen_url_set(topic)
@@ -2002,12 +1986,19 @@ def research_topic(self, topic: str, topic_type: str = 'company', cascade_depth:
         exa_block = _exa_sources_block(exa_results, seen_urls)
     if exa_block:
         user_msg += exa_block
+    else:
+        logger.warning(
+            'research_topic "%s" (%s): NO web sources — Exa unavailable '
+            '(EXA_KEY unset, or every query failed/filtered to nothing). '
+            'Running model-only; expect an empty result set.',
+            topic, topic_type,
+        )
 
     run = ExtractionRun.objects.create(
         task=f'research_{topic_type}',
         prompt_sha256=hashlib.sha256(user_msg.encode()).hexdigest(),
         model=model,
-        code_version='eigensearch-v5',
+        code_version='eigensearch-v6',
     )
 
     call_kwargs = dict(
@@ -2019,8 +2010,6 @@ def research_topic(self, topic: str, topic_type: str = 'company', cascade_depth:
         max_tokens=30000,
         temperature=0,
     )
-    if not exa_block and not model.endswith(':online'):
-        call_kwargs['tools'] = _eigensearch_web_tools(model)
 
     try:
         t0 = time.monotonic()

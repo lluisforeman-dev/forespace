@@ -106,12 +106,10 @@ CELERY_TASK_EXPIRES = 43200
 # --- AI — OpenRouter (same keys as astronode) ---
 AI_API_KEY = env('AI_API_KEY', default='')
 AI_API_URL = env('AI_API_URL', default='https://openrouter.ai/api/v1')
+# ONE model for everything — research, extraction, triage, summaries.
+# gpt-6-luna is cheaper per token than the old "cheap" gpt-4o-mini, so the
+# former fast/prose/eigensearch split buys nothing.
 AI_MODEL = env('AI_MODEL', default='openai/gpt-6-luna')
-AI_MODEL_PROSE = env('AI_MODEL_PROSE', default='openai/gpt-6-luna')
-AI_MODEL_EIGENSEARCH = env('AI_MODEL_EIGENSEARCH', default='openai/gpt-6-luna')
-# Cheap model for mechanical tasks (triage, resolve, classify, dedup). Must differ
-# from AI_MODEL — triage alone is most of the call volume. render.yaml sets this too.
-AI_MODEL_FAST = env('AI_MODEL_FAST', default='openai/gpt-6-luna')
 
 # --- Exa — direct web search for the EigenSearch research path ---
 # OpenRouter's web plugin runs Exa on an OpenRouter-managed key and cannot

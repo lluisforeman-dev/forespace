@@ -114,7 +114,7 @@ def extract_document(self, document_id: str):
 
     vocab = _attr_vocab()
     p_hash = _prompt_hash(_SYSTEM, vocab)
-    model = settings.AI_MODEL_PROSE
+    model = settings.AI_MODEL
     user_msg = f"Allowed attribute keys:\n{vocab}\n\nDocument text:\n---\n{text[:6000]}\n---"
 
     run = ExtractionRun.objects.create(

@@ -344,7 +344,7 @@ def _process_pairs(pairs, decided_pairs, merged_ids, entity_type_map,
             context_b = _entity_context_for_dedup(id_b)
             try:
                 resp = client.chat.completions.create(
-                    model=settings.AI_MODEL_FAST,
+                    model=settings.AI_MODEL,
                     messages=[
                         {'role': 'system', 'content': _DEDUP_SYSTEM},
                         {'role': 'user', 'content': _DEDUP_USER.format(
@@ -358,7 +358,7 @@ def _process_pairs(pairs, decided_pairs, merged_ids, entity_type_map,
                     max_tokens=60,
                     temperature=0,
                 )
-                log_call('dedup', settings.AI_MODEL_FAST, resp)
+                log_call('dedup', settings.AI_MODEL, resp)
                 raw = (resp.choices[0].message.content or '').strip()
                 if not raw:
                     skipped_count += 1
