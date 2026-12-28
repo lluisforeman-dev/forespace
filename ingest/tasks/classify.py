@@ -478,7 +478,7 @@ def classify_entity(self, entity_id: str, run_id: str | None = None, _deferred: 
             suggestion = str(nr.get('suggested_label'))[:200]
             reason = str(nr.get('reason', ''))[:500]
             node = TaxonomyNode.objects.filter(
-                taxonomy=vc_taxonomy, path='needs_review', status='proposed',
+                taxonomy=vc_taxonomy, path='needs_review',
             ).first()
             if not node:
                 node = TaxonomyNode.objects.create(
@@ -487,6 +487,11 @@ def classify_entity(self, entity_id: str, run_id: str | None = None, _deferred: 
                     examples=[], status='proposed',
                 )
             else:
+                # Keep the node live for curation even if a deprecation sweep
+                # retired it — the entity classification below needs the FK.
+                if node.status != 'proposed':
+                    node.status = 'proposed'
+                    node.save(update_fields=['status'])
                 node.label = suggestion
                 node.definition = reason
                 node.save(update_fields=['label', 'definition'])

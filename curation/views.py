@@ -776,9 +776,15 @@ def log_detail(request, pk: int):
 
 @staff_member_required
 def taxonomy(request):
-    """Read-only taxonomy browser — all active facets and nodes."""
+    """Read-only taxonomy browser — active nodes per facet.
+
+    Deprecated/inactive nodes (superseded paths kept for historical
+    classifications) are hidden by default; ?show=all reveals them.
+    """
     from core.models import Taxonomy, TaxonomyNode, Classification
     from django.db.models import Count
+
+    show_all = request.GET.get('show') == 'all'
 
     # Count entities classified per node
     node_counts = {
@@ -788,21 +794,22 @@ def taxonomy(request):
 
     facets = []
     for tax in Taxonomy.objects.filter(status='active').order_by('key'):
-        nodes = list(
-            TaxonomyNode.objects
-            .filter(taxonomy=tax)
-            .order_by('path')
-        )
+        nodes_qs = TaxonomyNode.objects.filter(taxonomy=tax)
+        if not show_all:
+            nodes_qs = nodes_qs.filter(status='active')
+        nodes = list(nodes_qs.order_by('path'))
         for node in nodes:
             node.depth = node.path.count('.')
             node.entity_count = node_counts.get(node.id, 0)
-        facets.append({'taxonomy': tax, 'nodes': nodes})
+        hidden = tax.nodes.exclude(status='active').count() if not show_all else 0
+        facets.append({'taxonomy': tax, 'nodes': nodes, 'hidden_nodes': hidden})
 
     proposal_count = TaxonomyNode.objects.filter(status='proposed').count()
 
     return render(request, 'curation/taxonomy.html', {
         'facets': facets,
         'proposal_count': proposal_count,
+        'show_all': show_all,
         'title': 'Taxonomy',
     })
 

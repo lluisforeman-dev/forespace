@@ -442,7 +442,7 @@ class Command(BaseCommand):
         # ── Deprecate what this taxonomy version supersedes ──────────────────
         if options['deprecate_missing']:
             for facet_key in ('value_chain', 'customer_type', 'maturity'):
-                new_paths = v2_paths.get(facet_key, set())
+                new_paths = v2_paths.get(facet_key, set()) | {'needs_review'}
                 taxonomy = Taxonomy.objects.filter(key=facet_key).first()
                 if not taxonomy:
                     continue
