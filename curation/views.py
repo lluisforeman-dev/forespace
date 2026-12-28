@@ -211,7 +211,7 @@ def auto_news(request):
     if request.method != 'POST':
         return HttpResponseRedirect(reverse('curation:dashboard'))
     from ingest.tasks.research import research_topic
-    research_topic.delay('space industry news last 7 days', 'news')
+    research_topic.apply_async(args=['space industry news last 7 days', 'news'], queue='research')
     messages.success(request, 'Space news research queued — EigenSearch is searching the web.')
     return HttpResponseRedirect(reverse('curation:dashboard'))
 
@@ -226,7 +226,7 @@ def company_research(request):
         messages.error(request, 'Enter a company name.')
         return HttpResponseRedirect(reverse('curation:dashboard'))
     from ingest.tasks.research import research_topic
-    research_topic.delay(company, 'company')
+    research_topic.apply_async(args=[company, 'company'], queue='research')
     messages.success(request, f'Researching "{company}" — EigenSearch is on it.')
     return HttpResponseRedirect(reverse('curation:dashboard'))
 
@@ -241,7 +241,7 @@ def question_research(request):
         messages.error(request, 'Enter a question.')
         return HttpResponseRedirect(reverse('curation:dashboard'))
     from ingest.tasks.research import research_topic
-    research_topic.delay(question, 'question')
+    research_topic.apply_async(args=[question, 'question'], queue='research')
     messages.success(request, f'Queued: "{question}"')
     return HttpResponseRedirect(reverse('curation:dashboard'))
 

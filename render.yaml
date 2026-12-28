@@ -48,7 +48,7 @@ services:
     runtime: python
     region: frankfurt
     buildCommand: pip install --upgrade pip && pip install -r requirements.txt
-    startCommand: celery -A config worker -Q crawl,parse,triage,extract,resolve,adjudicate,project,analytics,analysis --loglevel=info --concurrency 1 --without-mingle --without-gossip
+    startCommand: celery -A config worker -Q research,crawl,parse,triage,extract,resolve,adjudicate,project,analytics,analysis --loglevel=info --concurrency 1 --without-mingle --without-gossip
     plan: free
     envVars:
       - key: DJANGO_SETTINGS_MODULE

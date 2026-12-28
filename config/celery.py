@@ -26,6 +26,8 @@ from kombu import Queue
 
 app.conf.task_queues = [
     Queue(name) for name in (
+        'research',     # user-triggered research (dashboard) — consumed FIRST so
+                        # interactive questions preempt the batch backlog
         'crawl',        # I/O-bound, domain rate-limited, no LLM
         'parse',        # CPU-bound: HTML/PDF → text
         'triage',       # cheap LLM relevance check
