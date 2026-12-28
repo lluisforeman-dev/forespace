@@ -1,8 +1,8 @@
 """Priority scheduler — §10.
 
 Scores all active ScheduledSources and dispatches ingestion jobs for those that are due.
-Runs as a Render cron job (see render.yaml) via `manage.py run_scheduled_sources`,
-OR can be called as a Celery task from the REPL.
+Runs from the nightly periodic_maintenance chain in the worker (formerly a Render
+cron via `manage.py run_scheduled_sources` — crons are gone; this is now the only trigger).
 
 Priority function (§10):
     p *= days_stale / mean_volatility      # older data = higher urgency

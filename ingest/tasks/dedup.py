@@ -688,7 +688,7 @@ def dedup_sweep(self, min_similarity: float = _DEDUP_TRGM_MIN, dry_run: bool = F
 
 @shared_task(bind=True, queue='analytics', max_retries=0)
 def periodic_maintenance(self):
-    """Self-rescheduling nightly maintenance — runs without a celery-beat process.
+    """Self-rescheduling nightly maintenance — runs without celery-beat or cron jobs.
 
     worker_ready (config/celery.py) schedules the first run; a Redis lock
     ensures one fleet-wide chain. Each pass:
@@ -730,6 +730,22 @@ def periodic_maintenance(self):
     except Exception as exc:
         logger.warning('periodic_maintenance stranded re-adjudication failed: %s', exc)
 
+    # RSS/crawl dispatch (was the scheduler cron) — enqueues into the worker queues
+    try:
+        if not is_paused():
+            from django.core.management import call_command
+            call_command('run_scheduled_sources')
+    except Exception as exc:
+        logger.warning('periodic_maintenance run_scheduled_sources failed: %s', exc)
+
+    # Re-research of stale volatile facts (was the freshness cron)
+    try:
+        if not is_paused():
+            from django.core.management import call_command
+            call_command('refresh_stale_facts', apply=True, limit=25)
+    except Exception as exc:
+        logger.warning('periodic_maintenance refresh_stale_facts failed: %s', exc)
+
     # Anchoring MUST precede dedup: same-QID pairs merge deterministically in
     # the sweep, so identifiers assigned tonight reconcile splits tonight.
     try:
@@ -751,5 +767,21 @@ def periodic_maintenance(self):
             enrich_ownership(batch_size=100)
     except Exception as exc:
         logger.warning('periodic_maintenance enrich_ownership failed: %s', exc)
+
+    # Resolution debris healing (was the identity cron)
+    try:
+        if not is_paused():
+            from django.core.management import call_command
+            call_command('heal_entity_fragments', apply=True, limit=20)
+    except Exception as exc:
+        logger.warning('periodic_maintenance heal_entity_fragments failed: %s', exc)
+
+    # Dashboard aggregates (was the analytics cron)
+    try:
+        if not is_paused():
+            from django.core.management import call_command
+            call_command('warm_analytics_cache')
+    except Exception as exc:
+        logger.warning('periodic_maintenance warm_analytics_cache failed: %s', exc)
 
     periodic_maintenance.apply_async(countdown=24 * 3600)
