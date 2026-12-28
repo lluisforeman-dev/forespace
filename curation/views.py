@@ -717,6 +717,63 @@ def research(request):
     })
 
 
+def logs_view(request):
+    """LLM call ledger — every question asked, answer received, decision made.
+
+    List shows metadata + a prompt preview (full Q&A on the detail page, so a
+    page of 150 rows doesn't drag megabytes of prompt text from the database).
+    """
+    from core.models import LLMCall, EntityMerge
+
+    q = request.GET.get('q', '').strip()
+    task_filter = request.GET.get('task', '').strip()
+
+    calls = (
+        LLMCall.objects
+        .defer('prompt_text', 'response_text')
+        .order_by('-called_at')
+    )
+    if q:
+        calls = calls.filter(prompt_preview__icontains=q)
+    if task_filter:
+        calls = calls.filter(task=task_filter)
+    calls = calls[:150]
+
+    task_options = (
+        LLMCall.objects.order_by('task')
+        .values_list('task', flat=True).distinct()[:40]
+    )
+
+    # Decisions made — dedup merges are the graph's most consequential calls
+    decisions = (
+        EntityMerge.objects
+        .select_related('merged', 'kept')
+        .order_by('-merged_at')[:25]
+    )
+
+    return render(request, 'curation/logs.html', {
+        'calls': calls,
+        'decisions': decisions,
+        'task_options': task_options,
+        'q': q,
+        'task_filter': task_filter,
+        'title': 'LLM Logs',
+    })
+
+
+@staff_member_required
+def log_detail(request, pk: int):
+    """Full question and answer for one LLM call."""
+    from core.models import LLMCall
+    from django.shortcuts import get_object_or_404
+
+    call = get_object_or_404(LLMCall, pk=pk)
+    return render(request, 'curation/log_detail.html', {
+        'call': call,
+        'title': f'LLM call — {call.task}',
+    })
+
+
 @staff_member_required
 def taxonomy(request):
     """Read-only taxonomy browser — all active facets and nodes."""

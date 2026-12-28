@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — EigenGraph{% endblock %}
+{% block content %}
+<style>
+  .meta { display:flex; gap:18px; flex-wrap:wrap; font-size:12.5px; color:#555; margin-bottom:16px; }
+  .meta b { color:#1a1a2e; }
+  .qa-block { background:#fff; border:1px solid #ddd; border-radius:6px; padding:14px 16px; margin-bottom:16px; }
+  .qa-block h3 { font-size:11px; text-transform:uppercase; letter-spacing:.5px; color:#888; margin-bottom:8px; }
+  pre.qa { white-space:pre-wrap; word-break:break-word; font-family:ui-monospace,Consolas,monospace;
+           font-size:12px; line-height:1.5; color:#222; max-height:560px; overflow-y:auto; }
+  .role-system { color:#7c3aed; } .role-user { color:#1e40af; } .role-assistant { color:#166534; }
+</style>
+
+<div style="display:flex;align-items:baseline;gap:16px;margin-bottom:12px;">
+  <h1 style="font-size:19px;font-weight:700;color:#1a1a2e">LLM call — {{ call.task }}</h1>
+  <a href="{% url 'curation:logs' %}" style="font-size:12px">← all logs</a>
+</div>
+
+<div class="meta">
+  <span>When: <b>{{ call.called_at|date:"M d H:i:s" }}</b></span>
+  <span>Model: <b>{{ call.model }}</b></span>
+  <span>Tokens: <b>{{ call.tokens_in|intcomma }} in / {{ call.tokens_out|intcomma }} out</b></span>
+  <span>Cost: <b>${{ call.cost_usd|floatformat:5 }}</b></span>
+  <span>Duration: <b>{% if call.duration_ms %}{{ call.duration_ms }} ms{% else %}—{% endif %}</b></span>
+  {% if call.run %}<span>Run: <b>{{ call.run_id }}</b></span>{% endif %}
+</div>
+
+<div class="qa-block">
+  <h3>Question — what was asked (prompt, newest message last)</h3>
+  {% if call.prompt_text %}
+  <pre class="qa">{{ call.prompt_text }}</pre>
+  {% else %}
+  <p style="color:#aaa;font-size:12.5px">Not captured (logged before prompt capture was enabled).</p>
+  {% endif %}
+</div>
+
+<div class="qa-block">
+  <h3>Answer — what the model decided</h3>
+  {% if call.response_text %}
+  <pre class="qa">{{ call.response_text }}</pre>
+  {% else %}
+  <p style="color:#aaa;font-size:12.5px">No response text recorded.</p>
+  {% endif %}
+</div>
+{% endblock %}

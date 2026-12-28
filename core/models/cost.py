@@ -33,6 +33,13 @@ class LLMCall(models.Model):
     cost_usd = models.DecimalField(max_digits=10, decimal_places=6)
     called_at = models.DateTimeField(auto_now_add=True)
     duration_ms = models.IntegerField(null=True, blank=True)
+    # /logs visibility: what was asked and what the model answered.
+    # prompt_preview → inline scanning in the list; prompt_text/response_text →
+    # full Q&A on the detail page. Truncated at capture (see LLM_LOG_* settings)
+    # so a single 80K-token research prompt can't blow up the row.
+    prompt_preview = models.CharField(max_length=400, blank=True)
+    prompt_text = models.TextField(blank=True)
+    response_text = models.TextField(blank=True)
 
     class Meta:
         db_table = 'llm_call'

@@ -1,9 +1,12 @@
 """LLM cost estimation and call logging (§10).
 
-Log every call: model, tokens in/out, cost, task, run, entity.
+Log every call: model, tokens in/out, cost, task, run, entity — plus the full
+question and answer (truncated), so /logs shows exactly what the LLM was asked
+and what it decided.
 cost-per-entity-per-month is the primary economic viability metric.
 """
 from __future__ import annotations
+import json
 import logging
 import time
 from decimal import Decimal
@@ -34,6 +37,28 @@ def estimate_cost(model: str, tokens_in: int, tokens_out: int) -> Decimal:
     )))
 
 
+def _render_messages(messages) -> str:
+    """Render the OpenAI messages list as readable text for the /logs ledger."""
+    if not messages:
+        return ''
+    parts = []
+    for m in messages:
+        if not isinstance(m, dict):
+            continue
+        content = m.get('content', '')
+        if not isinstance(content, str):
+            content = json.dumps(content, ensure_ascii=False)
+        parts.append(f"── {m.get('role', '?')} ──\n{content}")
+    return '\n\n'.join(parts)
+
+
+def _response_text(response) -> str:
+    try:
+        return response.choices[0].message.content or ''
+    except Exception:
+        return ''
+
+
 def log_call(
     task: str,
     model: str,
@@ -45,7 +70,19 @@ def log_call(
     """Record an LLM call in the llm_call table. Never raises — must not break the pipeline."""
     try:
         from core.models import LLMCall
+        from django.conf import settings as dj_settings
+        from ingest.ai import pop_exchange
+
         usage = response.usage
+        # Question + answer capture (/logs). Never let capture problems break
+        # the cost row itself.
+        prompt_full = response_text = ''
+        try:
+            prompt_full = _render_messages(pop_exchange())
+            response_text = _response_text(response)
+        except Exception as cap_exc:
+            logging.getLogger(__name__).warning('llm exchange capture failed: %s', cap_exc)
+
         LLMCall.objects.create(
             run=run,
             entity=entity,
@@ -55,6 +92,9 @@ def log_call(
             tokens_out=usage.completion_tokens,
             cost_usd=estimate_cost(model, usage.prompt_tokens, usage.completion_tokens),
             duration_ms=duration_ms,
+            prompt_preview=prompt_full[:400],
+            prompt_text=prompt_full[:dj_settings.LLM_LOG_PROMPT_CHARS],
+            response_text=response_text[:dj_settings.LLM_LOG_RESPONSE_CHARS],
         )
     except Exception as exc:
         # Never break the pipeline, but make ledger gaps visible in worker logs.

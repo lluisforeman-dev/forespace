@@ -119,6 +119,11 @@ AI_MODEL = env('AI_MODEL', default='openai/gpt-6-luna')
 EXA_API_KEY = env('EXA_KEY', default='')
 EXA_NUM_RESULTS = env.int('EXA_NUM_RESULTS', default=8)
 
+# --- LLM ledger capture (/logs) ---
+# Full question/answer stored per call, truncated to keep rows bounded.
+LLM_LOG_PROMPT_CHARS = env.int('LLM_LOG_PROMPT_CHARS', default=40_000)
+LLM_LOG_RESPONSE_CHARS = env.int('LLM_LOG_RESPONSE_CHARS', default=60_000)
+
 # --- Mail — Hostinger SMTP (same as astronode) ---
 EMAIL_HOST = env('MAIL_SERVER', default='smtp.hostinger.com')
 EMAIL_PORT = env.int('MAIL_PORT', default=465)

@@ -1,6 +1,23 @@
+import threading
 from functools import lru_cache
 from openai import OpenAI
 from django.conf import settings
+
+# The outgoing messages of the most recent LLM call on this thread, stashed by
+# the client wrapper so ingest.cost.log_call can persist question + answer on
+# the llm_call ledger (the /logs page reads it). Celery prefork runs one task
+# per process at a time, so a thread-local is exactly one task's context.
+_exchange = threading.local()
+
+
+def stash_exchange(messages):
+    _exchange.messages = messages
+
+
+def pop_exchange():
+    msgs = getattr(_exchange, 'messages', None)
+    _exchange.messages = None
+    return msgs
 
 
 class _CreditGuardCompletions:
@@ -11,6 +28,7 @@ class _CreditGuardCompletions:
         self._inner = inner
 
     def create(self, **kwargs):
+        stash_exchange(kwargs.get('messages'))
         try:
             return self._inner.create(**kwargs)
         except Exception as exc:
