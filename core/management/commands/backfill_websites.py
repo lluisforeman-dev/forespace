@@ -198,7 +198,7 @@ class Command(BaseCommand):
         if options['report']:
             with open(options['report'], 'w', encoding='utf-8') as fh:
                 json.dump(report, fh, indent=2, ensure_ascii=False)
-            self.stdout.write(f'report → {options["report"]}')
+            self.stdout.write(f'report written -> {options["report"]}')
 
         self.stdout.write(self.style.SUCCESS(
             f'done: {len(entities)} processed, {found} found '
