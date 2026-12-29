@@ -6,12 +6,30 @@ logger = logging.getLogger(__name__)
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings.prod')
 
-# Set eviction policy before any broker writes so OOM doesn't block queue declarations.
+# Log broker memory posture at boot and try to set a sane eviction policy.
+# NOTE: on Render's managed Key Value (free tier, 25MB) CONFIG SET is usually
+# REJECTED — the policy stays 'noeviction', so when memory fills, Redis
+# rejects writes AND kombu's Lua binding scripts and the worker DIES with
+# OutOfMemoryError (2026-12-29 midnight crash). The /queue dashboard shows
+# used/max memory so this is visible before it fatal-fails.
 try:
     import redis as _redis
     _r = _redis.from_url(os.environ.get('REDIS_URL', 'redis://localhost:6379/0'))
-    _r.config_set('maxmemory-policy', 'allkeys-lru')
-    logger.info('Redis maxmemory-policy set to allkeys-lru')
+    _info = _r.info('memory')
+    _used = _info.get('used_memory', 0) / 1e6
+    _max = _info.get('maxmemory', 0) / 1e6
+    _policy = _info.get('maxmemory_policy', '?')
+    try:
+        _r.config_set('maxmemory-policy', 'allkeys-lru')
+        _policy = 'allkeys-lru (set at boot)'
+    except Exception as _exc:
+        logger.warning(
+            'Redis eviction policy NOT settable (%s) — current policy %r. With '
+            'noeviction the worker dies when the broker fills; watch /queue.',
+            _exc, _policy,
+        )
+    logger.info('Redis broker: %.1f MB used, max %.1f MB, policy %s',
+                _used, _max, _policy)
 except Exception as _exc:
     logger.warning('Could not set Redis maxmemory-policy: %s', _exc)
 

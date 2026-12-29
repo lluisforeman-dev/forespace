@@ -258,6 +258,26 @@ def _waiting_on_humans() -> dict:
     return out
 
 
+def broker_memory() -> dict:
+    """Broker memory posture: used/max bytes + fill percentage. {} if unreachable."""
+    import redis as _redis_mod
+    try:
+        r = _redis_mod.from_url(settings.CELERY_BROKER_URL, socket_timeout=5)
+        info = r.info('memory')
+        used = int(info.get('used_memory', 0))
+        mx = int(info.get('maxmemory', 0))
+        return {
+            'used': used,
+            'max': mx,
+            'used_mb': round(used / 1e6, 1),
+            'max_mb': round(mx / 1e6, 1) if mx else 0,
+            'pct': min(100, round(100 * used / mx)) if mx else 0,
+            'policy': info.get('maxmemory_policy', '?'),
+        }
+    except Exception:
+        return {}
+
+
 def snapshot(force: bool = False) -> dict:
     """Everything the /queue page needs. Cached 10s."""
     if not force and _cache['data'] is not None and time.monotonic() - _cache['ts'] < _CACHE_TTL:
@@ -287,6 +307,7 @@ def snapshot(force: bool = False) -> dict:
 
     data['in_flight'] = _in_flight()
     data['humans'] = _waiting_on_humans()
+    data['memory'] = broker_memory()
 
     _cache['ts'] = time.monotonic()
     _cache['data'] = data

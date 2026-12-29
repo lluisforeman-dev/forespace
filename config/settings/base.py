@@ -102,6 +102,14 @@ CELERY_RESULT_EXPIRES = 3600   # expire stored results after 1 hour
 # 12h — 1h silently DISCARDED queued tasks while the extract queue backed up
 # (cascade countdowns alone can run to hours). Results still expire hourly.
 CELERY_TASK_EXPIRES = 43200
+# Nothing reads task results (no AsyncResult/.get() anywhere) — yet every
+# completed task wrote a ~1KB celery-task-meta-* key into the 25MB broker.
+# 2026-12-29: that accumulation + full queues OOM-killed the worker
+# ("command not allowed when used memory > 'maxmemory'"). Store nothing.
+CELERY_TASK_IGNORE_RESULT = True
+# Task envelopes carry big arg lists (dedup entity-id lists, eigensearch
+# entity_names) — gzip halves their footprint in the broker.
+CELERY_TASK_MESSAGE_COMPRESSION = 'gzip'
 
 # --- AI — OpenRouter (same keys as astronode) ---
 AI_API_KEY = env('AI_API_KEY', default='')

@@ -80,6 +80,8 @@ class TestQueueView:
                 {'worker': 'forespace-worker', 'task': 'extract claims',
                  'dep': 'llm', 'subject': 'abc…', 'running_for': 42}],
             'humans': {'candidate_assertions': 7, 'needs_review_nodes': 1},
+            'memory': {'used': 10_000_000, 'max': 26_214_400, 'used_mb': 10.0,
+                       'max_mb': 26.2, 'pct': 38, 'policy': 'noeviction'},
             'queues': [
                 {'name': 'extract', 'description': 'expensive LLM work', 'count': 9000,
                  'paid': 9000,

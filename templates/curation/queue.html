@@ -58,6 +58,27 @@
   </div>
 {% endif %}
 
+{% if snap.broker_ok and snap.memory %}
+<div class="q-card" style="padding:12px 18px">
+  <div style="display:flex;align-items:center;gap:10px;font-size:12px">
+    <strong>Broker memory</strong>
+    <div class="q-bar-wrap" style="height:14px">
+      <div class="q-bar" style="width:{{ snap.memory.pct }}%;
+           background:{% if snap.memory.pct > 85 %}#ef4444{% elif snap.memory.pct > 70 %}#f59e0b{% else %}#10b981{% endif %}"></div>
+    </div>
+    <span style="font-variant-numeric:tabular-nums;white-space:nowrap">
+      {{ snap.memory.used_mb }} / {{ snap.memory.max_mb }} MB ({{ snap.memory.pct }}%)
+      {% if snap.memory.pct > 85 %}
+        <strong style="color:#b91c1c">— CRITICAL: worker dies when this fills. Flush via /admin/flush-redis/</strong>
+      {% elif snap.memory.pct > 70 %}
+        <strong style="color:#92400e">— getting full</strong>
+      {% endif %}
+    </span>
+    <span style="color:#999;margin-left:auto">policy: {{ snap.memory.policy }}</span>
+  </div>
+</div>
+{% endif %}
+
 {% if snap.in_flight %}
 <div class="q-card">
   <h2 style="font-size:15px;margin:0 0 8px">⚡ Running now</h2>
